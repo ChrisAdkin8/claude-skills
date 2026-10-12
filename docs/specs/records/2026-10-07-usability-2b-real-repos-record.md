@@ -99,3 +99,4 @@ Needs a run: 7
 - Baseline: claude plugin validate .claude-plugin/plugin.json -> pass (exit 0; CLAUDE.md warning only)
 - Baseline: python3 tests/replay_guard.py -> not run: it reads this machine's transcripts under ~/.claude, which the sandbox denies
 - Baseline: tests/agent-evals/run.sh and tests/skill-evals/run.sh -> not run: paid, run by hand (CLAUDE.md)
+- W4 (78a224c): Done when `python3 -m unittest tests.test_implement_skill tests.test_eval_runners` -> pass (71), the new check 7 test and the five implement-deps grader tests failed first (1 failure, 6 errors); `grep -n 'no network, so install dependencies into the worktree first' README.md` -> README.md:237, no match first; `records/README-record.md` ends with the dated `Not reviewed:` line; the case on Sonnet and Opus -> not run: paid skill evals, run by hand (W7's BASELINE.md section); suite pass (691 tests, ruff, shellcheck, validate); scan clean

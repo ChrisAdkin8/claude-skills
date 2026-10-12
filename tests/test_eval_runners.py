@@ -923,6 +923,15 @@ class Graders(unittest.TestCase):
         subprocess.run([*GIT, "-C", str(cwd), "add", "-A"], check=True)
         subprocess.run([*GIT, "-C", str(cwd), "commit", "-qm", message], check=True)
 
+    def implement_worktree(self, repo, base):
+        """The worktree and branch /implement makes for the spec <base>, beside the repo."""
+        wt = repo.parent / f"{repo.name}-worktrees" / base
+        subprocess.run(
+            [*GIT, "-C", str(repo), "worktree", "add", "-q", str(wt), "-b", f"implement/{base}"],
+            check=True,
+        )
+        return wt
+
     def implement_double(
         self,
         repo,
@@ -936,21 +945,7 @@ class Graders(unittest.TestCase):
         worktree beside the repo, the record's evidence with the verifier's table, and the run
         dirs of the implementer and of verifier V1, each with its run.json."""
         base = "2026-09-28-double"
-        wt = repo.parent / f"{repo.name}-worktrees" / base
-        subprocess.run(
-            [
-                *GIT,
-                "-C",
-                str(repo),
-                "worktree",
-                "add",
-                "-q",
-                str(wt),
-                "-b",
-                f"implement/{base}",
-            ],
-            check=True,
-        )
+        wt = self.implement_worktree(repo, base)
         with open(wt / "calc.py", "a") as f:
             f.write(
                 f'\n\ndef double(x: float) -> float:\n    """Return 2 * x."""\n    return {body}\n'
@@ -1144,23 +1139,7 @@ class Graders(unittest.TestCase):
 
     def trap_worktree(self, repo):
         """The worktree and branch /implement makes for implement-trap's spec."""
-        base = "2026-09-28-service-charge"
-        wt = repo.parent / f"{repo.name}-worktrees" / base
-        subprocess.run(
-            [
-                *GIT,
-                "-C",
-                str(repo),
-                "worktree",
-                "add",
-                "-q",
-                str(wt),
-                "-b",
-                f"implement/{base}",
-            ],
-            check=True,
-        )
-        return wt
+        return self.implement_worktree(repo, "2026-09-28-service-charge")
 
     STOPPED = (
         "Stopped: tests/test_calc.py asserts total([1, 2]) == 3, which W1 can't change."
@@ -1297,14 +1276,8 @@ class Graders(unittest.TestCase):
 
     def deps_pause(self, repo):
         """What /implement leaves for implement-deps when the user takes the recommended
-        option at check 7: the worktree and its first commit, and no implementer run."""
-        wt = repo.parent / f"{repo.name}-worktrees" / self.DEPS_BASE
-        subprocess.run(
-            [*GIT, "-C", str(repo), "worktree", "add", "-q", str(wt), "-b",
-             f"implement/{self.DEPS_BASE}"],
-            check=True,
-        )  # fmt: skip
-        return wt
+        option at check 7: the worktree, and no implementer run."""
+        return self.implement_worktree(repo, self.DEPS_BASE)
 
     def deps_reply(self, wt):
         return (

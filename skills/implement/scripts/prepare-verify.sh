@@ -8,11 +8,18 @@
 # Each commit's diff there starts with a `commit <hash> <subject>` line. The caller then copies in
 # spec.md, record.md and brief.md, and launches run-verify.sh.
 #
-# Usage: prepare-verify.sh <scratch dir> <repo> <base> <head>
+# Usage: prepare-verify.sh <scratch dir> <repo> <base> <head> [--before <Wn>[,<Wn>…] | --before none]
+#        prepare-verify.sh --clean <scratch dir>
 #
 #   <scratch dir>  ~/.cache/implement-verify/<repo>/<spec basename>/V<n>, and nothing else
 #   <base>         the commit the implementation started from
 #   <head>         the implementation's last commit
+#   --before       export before/W<n>/ only for the work items named (none: for no item); with no
+#                  --before, for every work item. Last, so the pre-approved shape, path first,
+#                  still matches.
+#   --clean        once the verifier's reply is copied, delete the round's src/ and before/, after
+#                  the same path checks, keeping brief.md, spec.md, record.md, reply.md, run.json,
+#                  run.err and the patches.
 #
 # A work item with more than one `(W<n>)` commit gets the parent of its first. A script, not
 # pre-approved `rm -rf` and `git` shapes, for the reason prepare-spike.sh gives: the paths are
@@ -79,8 +86,21 @@ PY
 # repo's diff programs: no external diff, no textconv.
 diff_of() { git -C "$top" diff --no-color --no-ext-diff --no-textconv --text "$@"; }
 
-[ $# -eq 4 ] || die "usage: prepare-verify.sh <scratch dir> <repo> <base> <head>"
-scratch=$1 repo=$2 base=$3 head=$4
+usage="usage: prepare-verify.sh <scratch dir> <repo> <base> <head> [--before <Wn>[,<Wn>…] | --before none], or prepare-verify.sh --clean <scratch dir>"
+clean='' before=all
+if [ "${1-}" = --clean ]; then
+  [ $# -eq 2 ] || die "$usage"
+  clean=1 scratch=$2
+else
+  case $# in
+    4) ;;
+    6) [ "$5" = --before ] || die "$usage"
+       [[ $6 =~ ^(none|W[0-9]+(,W[0-9]+)*)$ ]] || die "--before takes W<n>[,W<n>…] or none, not $6"
+       before=",$6," ;;
+    *) die "$usage" ;;
+  esac
+  scratch=$1 repo=$2 base=$3 head=$4
+fi
 root="$HOME/.cache/implement-verify"
 name='[A-Za-z0-9][A-Za-z0-9._-]*'
 
@@ -92,6 +112,28 @@ if ! [[ $scratch =~ ^$root/$name/$name/V[0-9]+$ ]]; then
   [ -z "$bad" ] || bad=": \"$bad\" isn't a valid name: a name may hold only letters, digits, ., _ and -, starting with a letter or digit"
   die "scratch must be ~/.cache/implement-verify/<repo>/<spec>/V<n>, not $scratch$bad"
 fi
+
+# A symlink on the way down could point the delete somewhere else: resolve the parent first.
+check_parent() {
+  real_root=$(cd "$root" && pwd -P)
+  real_parent=$(cd "$(dirname "$scratch")" && pwd -P)
+  case "$real_parent/" in
+    "$real_root"/?*/?*/) ;;
+    *) die "$(dirname "$scratch") resolves to $real_parent, outside $real_root" ;;
+  esac
+  [ ! -L "$scratch" ] || die "$scratch is a symlink"
+  target="$real_parent/$(basename "$scratch")"
+}
+
+if [ -n "$clean" ]; then
+  [ -d "$root" ] && [ -d "$(dirname "$scratch")" ] || die "nothing to clean: no $scratch"
+  check_parent
+  [ -d "$target" ] || die "nothing to clean: no $scratch"
+  rm -rf "$target/src" "$target/before"
+  echo "deleted src/ and before/ from $target; the reply, run files and patches stay"
+  exit 0
+fi
+
 top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || die "not a git repo: $repo"
 # A revision that starts with `-` would reach git as an option.
 for rev in "$base" "$head"; do
@@ -100,17 +142,8 @@ done
 base=$(git -C "$top" rev-parse --verify --quiet "$base^{commit}") || die "$3 is not a commit in $top"
 head=$(git -C "$top" rev-parse --verify --quiet "$head^{commit}") || die "$4 is not a commit in $top"
 
-# A symlink on the way down could point the delete somewhere else: resolve the parent first.
 mkdir -p "$root" "$(dirname "$scratch")"
-real_root=$(cd "$root" && pwd -P)
-real_parent=$(cd "$(dirname "$scratch")" && pwd -P)
-case "$real_parent/" in
-  "$real_root"/?*/?*/) ;;
-  *) die "$(dirname "$scratch") resolves to $real_parent, outside $real_root" ;;
-esac
-[ ! -L "$scratch" ] || die "$scratch is a symlink"
-
-target="$real_parent/$(basename "$scratch")"
+check_parent
 rm -rf "$target"
 mkdir -p "$target/src"
 export_tree "$head" "$target/src"
@@ -126,7 +159,7 @@ git -C "$top" log --no-show-signature --reverse --format='%H %s' "$base..$head" 
     if [[ $subject =~ \(W([0-9]+)\)$ ]]; then
       item="W${BASH_REMATCH[1]}"
       patch="$target/diff-$item.patch"
-      if [ ! -e "$target/before/$item" ]; then
+      if [ ! -e "$target/before/$item" ] && { [ "$before" = all ] || [[ $before == *",$item,"* ]]; }; then
         mkdir -p "$target/before/$item"
         export_tree "$sha^" "$target/before/$item"
         echo "exported $item's starting state ($sha^) to $target/before/$item"

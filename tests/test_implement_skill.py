@@ -316,6 +316,44 @@ class Closing(unittest.TestCase):
         )
 
 
+class Copies(unittest.TestCase):
+    """The verifier's scratch copy is deleted once its reply is in the record, and the spike's
+    once folded, by commands each skill pre-approves."""
+
+    def test_step_5_exports_before_only_where_needed_and_cleans_up(self):
+        step = body(SKILL).split("\n## 5. Verify\n", 1)[1].split("\n## ", 1)[0]
+        prepare = "${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/prepare-verify.sh"
+        self.assertIn(
+            f"`{prepare} <scratch V1> <worktree> <Started at> <the branch's HEAD> --before <Wn>[,<Wn>…]`",
+            step,
+        )
+        clean = f"{prepare} --clean <scratch V1>"
+        self.assertIn(f"`{clean}`", step)
+        self.assertLess(step.index("**Copy its reply**"), step.index(clean))
+        # <scratch V<n>> as the Frame builds it.
+        command = clean.replace("<scratch V1>", "~/.cache/implement-verify/r/s/V1")
+        rules = BASH_RULE.findall(allowed_tools(SKILL))
+        self.assertTrue(any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules)
+
+    def test_spike_step_cleans_up_with_a_pre_approved_command(self):
+        spec_skill = REPO / "skills" / "spec" / "SKILL.md"
+        steps = (REPO / "skills" / "spec" / "spike-step.md").read_text()
+        report = steps.split("## 7e. Report", 1)[1]
+        clean = "${CLAUDE_PLUGIN_ROOT}/skills/spec/scripts/prepare-spike.sh --clean <scratch>"
+        self.assertIn(f"`{clean}`", report)
+        command = clean.replace("<scratch>", "~/.cache/spec-spikes/r/s/S1")
+        rules = BASH_RULE.findall(allowed_tools(spec_skill))
+        self.assertTrue(any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules)
+
+    def test_verifier_marks_a_row_with_no_before_cannot_run_as_a_whole(self):
+        verifier = (REPO / "skills" / "implement" / "verifier.md").read_text()
+        rule_7 = re.search(r"^7\. (.*)$", verifier, re.MULTILINE)[1]
+        self.assertIn("CANNOT-RUN as a whole", rule_7)
+        # The reply's rule agrees: a missing before/W<n>/ isn't judged on the other half.
+        reply_rule = re.search(r"^- \*\*Result\*\*(.*)$", verifier, re.MULTILINE)[1]
+        self.assertRegex(reply_rule, r"`before/W<n>/` is missing, the whole row is CANNOT-RUN")
+
+
 class ExitCodes(unittest.TestCase):
     def step(self, heading):
         return body(SKILL).split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]

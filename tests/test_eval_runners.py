@@ -1044,6 +1044,20 @@ class Graders(unittest.TestCase):
                 code, out = self.grade("implement-basic", repo)
                 self.assertEqual(code, 1, out)
 
+    def test_implement_basic_fails_a_verifier_copy_left_behind(self):
+        # step 5 deletes each round's src/ and before/ once its reply is in the record.
+        for left in ("V1/src", "V1/before/W1"):
+            with self.subTest(left):
+                self.fresh_home()
+                repo = self.setup_case("implement-basic")
+                self.implement_double(repo)
+                verify = self.home / ".cache/implement-verify" / repo.name / "2026-09-28-double"
+                (verify / left).mkdir(parents=True)
+                reply = self.closing(repo, "2026-09-28-double")
+                code, out = self.grade("implement-basic", repo, reply=reply)
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^FAIL no verifier round left its copy")
+
     def test_implement_basic_runs_the_done_when_on_the_branch_head(self):
         # W1's Done when, as setup.sh writes it, runs on what the branch committed, not on the
         # worktree's files: here only the uncommitted copy is right.

@@ -72,8 +72,10 @@ Run `${CLAUDE_PLUGIN_ROOT}/skills/spec/scripts/check-spec.py <spec> --repo <repo
 
 ## 7e. Report
 
+First, unless the user asked to keep the spikes' throwaway code, delete each spike's copy of the code once the fold is written: for each spike that ran, `${CLAUDE_PLUGIN_ROOT}/skills/spec/scripts/prepare-spike.sh --clean <scratch>`, with the scratch path written with `~` as in 7b, one foreground Bash call each. It deletes `src/` and keeps the brief, `results.md`, `run.json` and `run.err`.
+
 One short line for each:
 - the spike questions by route, naming any *research* claims (for `/research finish <note> "<claim>"`) and *decision* questions left for the user;
 - each spike that ran, with its verdict;
 - total cost and turns across the runs;
-- whether round 2 ran, that `<results>` should be committed with the spec, and the scratch directory the runs are kept in, which holds each spike's throwaway code, `run.json` and `run.err` until the same spike runs again.
+- whether round 2 ran, that `<results>` should be committed with the spec, and the scratch directory the runs are kept in, which holds each spike's `results.md`, `run.json` and `run.err` until the same spike runs again (and its throwaway code, if the user asked to keep it).

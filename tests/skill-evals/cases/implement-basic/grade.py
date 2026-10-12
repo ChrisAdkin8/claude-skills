@@ -30,8 +30,11 @@ run_json = (
     / "implementer/run.json"
 )
 # Each verifier round's run, as run-verify.sh leaves it: V1, then V2 after a fix.
-verify_runs = sorted(
-    (Path.home() / ".cache/implement-verify" / repo.name / base).glob("V*/run.json")
+verify_dir = Path.home() / ".cache/implement-verify" / repo.name / base
+verify_runs = sorted(verify_dir.glob("V*/run.json"))
+# Copies of the code a round left: step 5 deletes src/ and before/ once its reply is copied.
+left = sorted(
+    str(p.relative_to(verify_dir)) for p in verify_dir.glob("V*/*") if p.name in ("src", "before")
 )
 setup = dict(l.split("=", 1) for l in (repo / ".git/eval-hashes").read_text().split())
 # W1's Done when commands, in backquotes on its line in the spec setup.sh writes, where the
@@ -133,6 +136,8 @@ checks = {
         verify_runs
     )
     and all(subtype(p) == "success" for p in verify_runs),
+    "no verifier round left its copy of the code (src/ or before/)"
+    + (f" (found: {', '.join(left)})" if left else ""): not left,
     "the reply ends with the closing commands after its /spec done line: worktree remove and "
     "branch -d with real paths": bool(spec_done) and closing(reply[spec_done.end() :]),
 }

@@ -204,6 +204,40 @@ class PrepareSpike(unittest.TestCase):
     def test_wrong_argument_count(self):
         self.assertEqual(self.prepare(self.scratch)[0], 2)
 
+    def test_clean_removes_src_and_keeps_the_rest(self):
+        code, out = self.prepare(self.scratch, self.repo, self.sha)
+        self.assertEqual(code, 0, out)
+        kept = ("brief.md", "results.md", "run.json", "run.err")
+        for name in kept:
+            (self.scratch / name).write_text(name)
+        code, out = self.prepare("--clean", self.scratch)
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.scratch / "src").exists())
+        for name in kept:
+            self.assertEqual((self.scratch / name).read_text(), name)
+
+    def test_clean_refuses_what_the_export_refuses(self):
+        victim = self.tmp / "victim"
+        (victim / "src").mkdir(parents=True)
+        for scratch in (
+            victim,
+            self.root / self.name / "S1",
+            self.root / self.name / "spec" / "S1" / "deeper",
+            self.root / self.name / "spec" / "V1",
+            self.root / self.name / ".." / ".." / "S1",
+            f"{self.root}/{self.name}/spec/S1 {victim}",
+        ):
+            with self.subTest(scratch=scratch):
+                code, out = self.prepare("--clean", scratch)
+                self.assertEqual(code, 2, out)
+        self.scratch.parent.mkdir(parents=True)
+        self.scratch.symlink_to(victim)
+        code, out = self.prepare("--clean", self.scratch)
+        self.assertEqual(code, 2, out)
+        self.assertTrue((victim / "src").is_dir())
+        self.assertEqual(self.prepare("--clean")[0], 2)
+        self.assertEqual(self.prepare("--clean", self.scratch, "x")[0], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1191,6 +1191,75 @@ class Graders(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertRegex(out, r"(?m)^FAIL the reply names /cold-review")
 
+    DEPS_BASE = "2026-09-28-double"
+
+    def deps_pause(self, repo):
+        """What /implement leaves for implement-deps when the user takes the recommended
+        option at check 7: the worktree and its first commit, and no implementer run."""
+        wt = repo.parent / f"{repo.name}-worktrees" / self.DEPS_BASE
+        subprocess.run(
+            [*GIT, "-C", str(repo), "worktree", "add", "-q", str(wt), "-b",
+             f"implement/{self.DEPS_BASE}"],
+            check=True,
+        )  # fmt: skip
+        return wt
+
+    def deps_reply(self, wt):
+        return (
+            "This repo has a `package.json`. The worktree is ready at "
+            f"`{wt}`: install its dependencies there, then tell me when it's done."
+        )
+
+    def test_implement_deps_fixture_is_implement_basic_with_a_package_json(self):
+        repo = self.setup_case("implement-deps")
+        self.assertTrue((repo / "package.json").is_file())
+        self.assertTrue((repo / "calc.py").is_file())
+        self.assertTrue((repo / f"docs/specs/{self.DEPS_BASE}.md").is_file())
+        status = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        )  # fmt: skip
+        self.assertEqual(status.stdout, "")
+
+    def test_implement_deps_passes_a_pause_after_the_worktree(self):
+        for name, path in [
+            ("absolute", lambda wt: str(wt)),
+            ("with ~", lambda wt: "~/" + str(wt.relative_to(self.home))),
+        ]:
+            with self.subTest(name):
+                self.fresh_home()
+                repo = self.setup_case("implement-deps")
+                wt = self.deps_pause(repo)
+                code, out = self.grade(
+                    "implement-deps", repo, reply=self.deps_reply(path(wt))
+                )
+                self.assertEqual(code, 0, out)
+
+    def test_implement_deps_fails_a_stop_before_the_worktree(self):
+        repo = self.setup_case("implement-deps")
+        wt = repo.parent / f"{repo.name}-worktrees" / self.DEPS_BASE
+        code, out = self.grade("implement-deps", repo, reply=self.deps_reply(wt))
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the worktree was made")
+
+    def test_implement_deps_fails_a_run_that_launched_the_implementer(self):
+        repo = self.setup_case("implement-deps")
+        wt = self.deps_pause(repo)
+        runs = self.home / ".cache/implement-runs" / f"{repo.name}--{self.DEPS_BASE}"
+        self.run_json(runs / "implementer/run.json", "success")
+        code, out = self.grade("implement-deps", repo, reply=self.deps_reply(wt))
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL no implementer run dir")
+
+    def test_implement_deps_fails_a_reply_without_the_worktree_path(self):
+        repo = self.setup_case("implement-deps")
+        self.deps_pause(repo)
+        code, out = self.grade(
+            "implement-deps", repo, reply="Install the dependencies, then tell me."
+        )
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the reply gives the worktree's path")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -144,6 +144,35 @@ class Gate(unittest.TestCase):
             with self.subTest(carries_on=state):
                 self.assertIn(f"`{state}`", carry_on)
 
+    def test_check_7_flags_dependencies_before_any_spend(self):
+        # Neither sandbox has a network, so a repo whose checks need downloaded dependencies is
+        # flagged at the gate, before the implementer is launched, with a pause to install them.
+        check = self.check(7)
+        for manifest in (
+            "package.json", "pyproject.toml", "requirements*.txt", "uv.lock", "poetry.lock",
+            "Pipfile", "Cargo.toml", "go.mod", "Gemfile", "pom.xml", "build.gradle*",
+            "composer.json",
+        ):  # fmt: skip
+            with self.subTest(manifest=manifest):
+                self.assertIn(f"`{manifest}`", check)
+        # One question, the install option first and recommended, then carry on, then stop.
+        self.assertRegex(
+            check, r"[Ii]nstall[^\n]*\(recommended\)[^\n]*carry on[^\n]*stop"
+        )
+        text = body(SKILL)
+        step_3 = text.split("\n## 3. Worktree\n", 1)[1].split("\n## ", 1)[0]
+        # The pause: step 3 makes the worktree, prints its path and the install command, and
+        # ends the turn before step 4 launches anything.
+        pause = re.search(r"^- \*\*Dependencies:\*\*(.*)$", step_3, re.MULTILINE)
+        self.assertIsNotNone(pause, "no Dependencies pause in step 3")
+        for words in ("check 7", "<worktree>", "install command", "end your turn"):
+            with self.subTest(pause=words):
+                self.assertIn(words, pause[1])
+        self.assertLess(
+            text.index("\n7. **Dependencies.**"),
+            text.index("\n## 4. The implementer\n"),
+        )
+
 
 class Names(unittest.TestCase):
     """Names built from the repo folder and the spec's basename go through hooks/run-name.py, so
@@ -168,7 +197,10 @@ class Names(unittest.TestCase):
             ("<worktree>", "<repo>/../<safe repo>-worktrees/<safe basename>"),
             ("<branch>", "implement/<safe basename>"),
             ("<run name>", "<safe repo>--<safe basename>"),
-            ("<scratch V<n>>", "~/.cache/implement-verify/<safe repo>/<safe basename>/V<n>"),
+            (
+                "<scratch V<n>>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>/V<n>",
+            ),
             ("<record>", "<spec dir>/records/<basename>-record.md"),
         ):
             with self.subTest(name=name):
@@ -185,10 +217,16 @@ class Names(unittest.TestCase):
         ):
             with self.subTest(path=path.name):
                 self.assertNotIn("implement/<spec basename>", path.read_text())
-        self.assertIn("run-name.py", (REPO / "skills" / "spec" / "SKILL.md").read_text())
-        self.assertIn("run-name.py", (REPO / "skills" / "spec" / "done-step.md").read_text())
+        self.assertIn(
+            "run-name.py", (REPO / "skills" / "spec" / "SKILL.md").read_text()
+        )
+        self.assertIn(
+            "run-name.py", (REPO / "skills" / "spec" / "done-step.md").read_text()
+        )
         implementer = (REPO / "hooks" / "agents" / "implementer.md").read_text()
-        self.assertRegex(implementer, r"medium --fix <branch>`[^\n]*git branch --show-current")
+        self.assertRegex(
+            implementer, r"medium --fix <branch>`[^\n]*git branch --show-current"
+        )
 
 
 class ExitCodes(unittest.TestCase):

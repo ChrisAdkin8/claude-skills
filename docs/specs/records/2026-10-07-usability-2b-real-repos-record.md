@@ -92,3 +92,10 @@ Needs a run: 7
 ## Evidence
 
 - Started at d0ee989
+- Baseline: python3 -m unittest discover -s tests -> pass (685 tests)
+- Baseline: ruff check --isolated --select E9,F . -> pass (local ruff; CI's `pipx run ruff==0.16.7` needs the network)
+- Baseline: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning -> pass
+- Baseline: claude plugin validate . --json -> pass (exit 0; warnings only: plugin.json has no version, CLAUDE.md at the plugin root)
+- Baseline: claude plugin validate .claude-plugin/plugin.json -> pass (exit 0; CLAUDE.md warning only)
+- Baseline: python3 tests/replay_guard.py -> not run: it reads this machine's transcripts under ~/.claude, which the sandbox denies
+- Baseline: tests/agent-evals/run.sh and tests/skill-evals/run.sh -> not run: paid, run by hand (CLAUDE.md)

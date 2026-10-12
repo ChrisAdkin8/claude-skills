@@ -234,6 +234,11 @@ The six stages match the diagram.
    does the work items in order, each test first and in its own commit, then tidies the code with
    `/simplify` and `/code-review`. A sandboxed checker then re-runs each work item's "Done when"
    test. What they found goes in the spec's record, on the branch. It never pushes or merges.
+   Its sandboxes have no network, so install dependencies into the worktree first: if the repo
+   has a `package.json`, `pyproject.toml` or the like, `/implement` asks before spending anything,
+   and can pause once the worktree is made for you to install them there from your own shell.
+   The checker still can't see them, so checks that need them come back CANNOT-RUN, and only the
+   implementer runs those.
    ([tools spec](docs/specs/2026-09-26-implement-skill-1-tools.md),
    [skill spec](docs/specs/2026-09-26-implement-skill-2-skill.md))
 6. **Close out: `/spec done <spec>`**, given the spec's path in `/implement`'s worktree and run in

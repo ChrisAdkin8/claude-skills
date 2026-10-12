@@ -15,3 +15,16 @@ Run after the work items are built, from the repo, as `/spec done <spec>`. The b
 6. **The research.** If a departure contradicts the research note's Recommendation or a Finding the Decision rests on (the build chose another option, a figure turned out wrong, a tool was dropped), say which, in one line each. Suggest `/research` to update the note, or `status: outdated` if the question itself has moved on. That call is the user's; change the note only if they say so, and then commit it in `~/notes` with the message `research: <title> (outdated by <spec basename>)`, naming it after `--` as `SKILL.md`'s *Link the notes* item does.
 7. **Check.** Run `check-spec.py` on the spec, and `${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/check-note.py` on the research note: a `related` path to a file the build deleted fails it. Fix those links in the note, and commit only that note, named after `--`. If `check-spec.py` fails only because an `in-progress` spec logs `Not reviewed:` changes with no delta review, don't edit around it: say so in the report and offer `/cold-review <spec>`.
 8. **Report** one short line for each: the status, the work items landed, each self-checked work item by name, as checked only by the implementer, the number of implementation notes and the most important one, any research the build contradicts, and that the spec and record are left for the user to commit.
+   **Closing.** If the spec was built by `/implement` in a worktree, end the report with the commands that finish the job, building the names as `/implement`'s Frame does. `<worktree>`: what `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C <spec dir> rev-parse --show-toplevel` prints. `<repo>`: the path on the first line of `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C <worktree> worktree list`, as git lists the main checkout first. If `<worktree>` is that path, the spec isn't in a worktree: print no commands. Only when it isn't the main checkout, take `<repo dir>`, the main checkout's directory name, and `<safe repo>`: what `${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py '<repo dir>'` prints; `<safe basename>`: what `${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py '<spec basename>'` prints; `<branch>`: `implement/<safe basename>`; `<run name>`: `<safe repo>--<safe basename>`. First, the spec and record left in the worktree for the user to commit; then this block, with every `<…>` filled in with real paths, written with `~`, and names. They are the user's to run; run none of them.
+
+   ```
+   3. Merge from the main checkout, the repo's way, or with:
+      git -C <repo> merge --no-ff <branch>
+   4. Remove the worktree and the branch:
+      git -C <repo> worktree remove <worktree>
+      git -C <repo> branch -d <branch>
+   5. Optionally, delete the run's files:
+      rm -rf ~/.cache/implement-runs/<run name> ~/.cache/implement-verify/<safe repo>/<safe basename>
+   ```
+
+   The cost ledger stays, so the spec's cap keeps counting.

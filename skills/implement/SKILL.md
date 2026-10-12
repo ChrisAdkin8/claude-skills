@@ -4,7 +4,7 @@ description: Implements a reviewed, committed spec test first. Checks the spec, 
 disable-model-invocation: true
 argument-hint: <spec path>
 allowed-tools: Read Grep Glob Edit(~/.cache/implement-runs/**) Edit(~/.cache/implement-verify/**) Edit(~/code/**/*-worktrees/*/docs/specs/**)
-  Bash(git -C * status *) Bash(git -C * worktree add *) Bash(git -C * add *) Bash(git -C * commit *) Bash(git -C * revert *)
+  Bash(git -C * status *) Bash(git -C * worktree add *) Bash(git -C * worktree prune) Bash(git -C * add *) Bash(git -C * commit *) Bash(git -C * revert *)
   Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/spec/scripts/check-spec.py *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/cold-review/scripts/review-state.py --plan *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/run-implementer.sh *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/ledger.py report *)
   Bash(${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/prepare-verify.sh ~/.cache/implement-verify/*) Bash(${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/run-verify.sh ~/.cache/implement-verify/*)
 ---
@@ -30,7 +30,7 @@ You frame, relay and verify; you don't write the code. The work items are done b
 **Tool calls.** `allowed-tools` pre-approves only the command shapes this file gives, so use them exactly:
 - In every Bash call, write paths under the home directory with `~` (`~/code/…`, `~/.cache/…`), not expanded. The exception is this plugin's own files: `${CLAUDE_PLUGIN_ROOT}` is already expanded to an absolute path where this file gives it, so write that path exactly as you see it.
 - Run one command per Bash call: a script directly, not through `python3` or `bash`, by the full path this file gives, never through a shell variable or after a `cd`, and never joined to another with `;`, `&&`, `||` or a pipe. Anything else isn't pre-approved, so it asks the user.
-- Read git through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C <dir> …` (`rev-parse`, `log`, `show`, `branch --list`, `worktree list`). The only git commands that change anything are `git -C <dir> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree add …`, `add`, `commit` and `revert`. Keep both `-c` flags on every `git -C` command, `status` and `revert` included, though no step gives a `revert`: they stop a file watcher (`core.fsmonitor`) or a hook planted in the repo's git config from running in this session, as `git-read.py` does for reads.
+- Read git through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C <dir> …` (`rev-parse`, `log`, `show`, `branch --list`, `worktree list`). The only git commands that change anything are `git -C <dir> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree add …`, `worktree prune`, `add`, `commit` and `revert`. Keep both `-c` flags on every `git -C` command, `status` and `revert` included, though no step gives a `revert`: they stop a file watcher (`core.fsmonitor`) or a hook planted in the repo's git config from running in this session, as `git-read.py` does for reads.
 - Read files with the Read tool and find them with Glob; make them with Write or Edit, never `ls`, `cp` or a redirect.
 - In `~/code`, edit only the spec's status line and its record, and only in the worktree: `allowed-tools` pre-approves edits under a worktree's `docs/specs/` and nowhere else there, so a spec kept outside `docs/specs/` asks the user for each edit.
 - If a call this skill needs is refused anyway, stop and tell the user which call was refused and why. Don't work around it with another command.
@@ -63,7 +63,7 @@ On resume, run the Gate in the worktree instead, where check 1 names only `<spec
 
 - **New:** `git -C <repo> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree add <worktree> -b <branch>`. Then, in the worktree only: set the spec's `status: in-progress`, and add a `## Evidence` section to the record, between `## Spikes` and `## Implementation` as `${CLAUDE_PLUGIN_ROOT}/skills/spec/record-template.md` orders them (after the last section before them if those are missing), starting with `- Started at <short HEAD it branched from>` and, if step 2 kept any, `- Drift WARN, no DRIFT line: <files>`. `git -C <worktree> -c core.fsmonitor=false -c core.hooksPath=/dev/null add <spec> <record>`, then `git -C <worktree> -c core.fsmonitor=false -c core.hooksPath=/dev/null commit -m '<area>: <spec title> is in progress'`, the area as the repo's convention asks (its `CLAUDE.md` or recent `git log`), following this session's attribution rules.
 - **Dependencies:** if the user chose to install them at check 7, after the first commit print `<worktree>`, and the repo's own install command if its `CLAUDE.md` or a CI workflow names one (such as `npm ci` or `uv sync`), for the user to run there from their own shell, then end your turn without launching anything. When the user says it's done, carry on at step 4.
-- **Resume:** reuse `<worktree>`, or, if the directory is gone, `git -C <repo> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree add <worktree> <branch>` (no `-b`). Run the Gate there (step 2).
+- **Resume:** reuse `<worktree>`, or, if the directory is gone, `git -C <repo> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree add <worktree> <branch>` (no `-b`). If that fails because git still has the path registered though the directory is missing, run `git -C <repo> -c core.fsmonitor=false -c core.hooksPath=/dev/null worktree prune` and the same `worktree add` once more; if it fails again, stop with its message. Run the Gate there (step 2).
 
 ## 4. The implementer
 
@@ -109,4 +109,21 @@ On resume, run the Gate in the worktree instead, where check 1 names only `<spec
 ## 6. Evidence and report
 
 1. `git -C <worktree> -c core.fsmonitor=false -c core.hooksPath=/dev/null add <record>`, then `git -C <worktree> -c core.fsmonitor=false -c core.hooksPath=/dev/null commit -m '<area>: implementation evidence'`: the branch's last commit. The verifier ran on the commit before it, which changes only the record. `git -C <worktree> -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain` must then print nothing; if it doesn't, name what's left.
-2. **Report**, one short line each: each work item, its commit and Done when result, and, for one no verifier row passed, that only the implementer checked it (`implementer-run:`) or no one did; the clean-up commits and any revert; the verifier's `Verified` and `Implementation holds` lines, per round, or that a round was refused and why; any departure or question and its answer; each `moved during the run:` line, for the user to confirm they made that change themselves (their own commit or fetch) and not the implementer; the cost of every run, from `${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/ledger.py report <run name>`, whose lines you copy: each implementer call's cost and where it comes from, each verifier run's, the implementer total that counts against the cap, and the total of all runs of this spec, earlier ones included. Don't add up the ledger's lines yourself. Then: "run `/spec done <absolute path of the spec in the worktree>` here, in this session". Don't push, merge or remove the worktree.
+2. **Report**, one short line each: each work item, its commit and Done when result, and, for one no verifier row passed, that only the implementer checked it (`implementer-run:`) or no one did; the clean-up commits and any revert; the verifier's `Verified` and `Implementation holds` lines, per round, or that a round was refused and why; any departure or question and its answer; each `moved during the run:` line, for the user to confirm they made that change themselves (their own commit or fetch) and not the implementer; the cost of every run, from `${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/ledger.py report <run name>`, whose lines you copy: each implementer call's cost and where it comes from, each verifier run's, the implementer total that counts against the cap, and the total of all runs of this spec, earlier ones included. Don't add up the ledger's lines yourself.
+3. **Closing.** End the report with the commands for the user to run, in order, printed from this block with every `<…>` filled in: the real paths, written with `~`, and the names step 1 built (`<Started at>` from the record's `## Evidence`). They are the user's to run: don't push, merge or remove the worktree yourself.
+
+   ```
+   1. Review the branch:
+      git -C <repo> log --oneline <Started at>..<branch>
+      git -C <repo> diff <Started at>...<branch>
+   2. Run /spec done <absolute path of the spec in the worktree> here, in this session, then commit what it changed in the worktree.
+   3. Merge from the main checkout, the repo's way, or with:
+      git -C <repo> merge --no-ff <branch>
+   4. Remove the worktree and the branch:
+      git -C <repo> worktree remove <worktree>
+      git -C <repo> branch -d <branch>
+   5. Optionally, delete the run's files:
+      rm -rf ~/.cache/implement-runs/<run name> ~/.cache/implement-verify/<safe repo>/<safe basename>
+   ```
+
+   Say that the cost ledger stays, so the spec's cap keeps counting.

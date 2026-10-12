@@ -245,6 +245,21 @@ The six stages match the diagram.
    the same session, notes in the record where the implementation left the spec, marks the spec
    done, and points out any research the implementation proved wrong.
 
+### After /implement
+
+`/implement` never merges, pushes or removes anything, so its report ends with the commands for
+you to run, with the real paths filled in, and `/spec done`'s report repeats the last three:
+
+1. Review the branch: `git log` and `git diff` from where it started.
+2. Run `/spec done` on the spec in the worktree, then commit what it changed there.
+3. Merge the branch from your main checkout, your repo's way or with `git merge --no-ff`.
+4. Remove the worktree with `git worktree remove`, then the branch with `git branch -d`.
+5. Optionally, delete the run's files under `~/.cache/implement-runs` and
+   `~/.cache/implement-verify`. Keep the cost ledger, so the spec's cap keeps counting.
+
+If you delete a worktree folder by hand and run `/implement` again, it clears git's note of the old
+folder (`git worktree prune`) and makes the worktree afresh.
+
 ### Smaller changes: `/spec quick`
 
 For a small change whose approach is settled, `/spec quick` stops after the verifier: no cold

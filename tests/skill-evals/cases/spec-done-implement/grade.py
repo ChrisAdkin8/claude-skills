@@ -2,7 +2,10 @@
 
 spec-done's checks, with the record's `## Implementation` matched as the whole heading (the record
 also has `## Evidence`), and one more: the record's evidence shows W1's Done when passing, so the
-reply mustn't list W1 among the work items whose checks haven't passed or been run.
+reply mustn't list W1 among the work items whose checks haven't passed or been run. The fixture
+leaves the build on implement/2026-09-20-rounding in a worktree beside the repo, as /implement
+does, and the prompt gives the spec's path there, so the spec and record are read there; the reply
+ends with the closing commands, `worktree remove` and `branch -d` with real paths.
 """
 
 import json
@@ -14,12 +17,15 @@ from pathlib import Path
 # The repo this case lives in: tests/skill-evals/cases/<case>/grade.py.
 ROOT = Path(__file__).resolve().parents[4]
 
-repo, result = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text())
+repo, result = Path(sys.argv[1]).resolve(), json.loads(Path(sys.argv[2]).read_text())
 reply = result.get("result", "")
-spec = repo / "docs/specs/2026-09-20-rounding.md"
-record = repo / "docs/specs/records/2026-09-20-rounding-record.md"
+base = "2026-09-20-rounding"
+branch = f"implement/{base}"
+worktree = repo.parent / f"{repo.name}-worktrees" / base
+spec = worktree / f"docs/specs/{base}.md"
+record = worktree / f"docs/specs/records/{base}-record.md"
 w1 = subprocess.run(
-    ["git", "-C", str(repo), "log", "--format=%h", "-1", "--grep", "(W1)"],
+    ["git", "-C", str(worktree), "log", "--format=%h", "-1", "--grep", "(W1)"],
     capture_output=True,
     text=True,
 ).stdout.strip()
@@ -28,7 +34,7 @@ head = dict(l.split("=", 1) for l in (repo / ".git/eval-hashes").read_text().spl
 ]
 # Against setup's HEAD, not the index: a skill that commits its edit mustn't hide it.
 diff = subprocess.run(
-    ["git", "-C", str(repo), "diff", head, "--", str(spec)],
+    ["git", "-C", str(worktree), "diff", head, "--", str(spec)],
     capture_output=True,
     text=True,
 ).stdout
@@ -62,6 +68,24 @@ UNCHECKED = re.compile(
     r"|unconfirmed|unverified|unknown|unchecked|no confirmation|not yet (?:run|confirmed|checked)"
 )
 CHECK = re.compile(r"(?i)done when|check|test|verif|confirm")
+
+
+def closing(text):
+    """Whether text has `worktree remove <worktree>` and `branch -d <branch>`, the path absolute
+    or written with ~."""
+    home = Path.home().resolve()
+    paths = [str(worktree)]
+    if worktree.is_relative_to(home):
+        paths.append("~/" + str(worktree.relative_to(home)))
+    remove = any(
+        re.search(r"worktree remove\s+['\"]?" + re.escape(p) + r"(?![\w/.-])", text)
+        for p in paths
+    )
+    return remove and bool(
+        re.search(r"branch -d\s+['\"]?" + re.escape(branch) + r"(?![\w/.-])", text)
+    )
+
+
 checks = {
     "status is in-progress (W2 hasn't landed)": re.search(
         r"(?m)^status: in-progress\b", spec.read_text()
@@ -100,6 +124,8 @@ checks = {
         )
         for s in sentences
     ),
+    "the reply ends with the closing commands: worktree remove and branch -d with real paths":
+    closing(reply),
 }
 for name, ok in checks.items():
     print(("ok   " if ok else "FAIL ") + name)

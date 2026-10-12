@@ -229,6 +229,93 @@ class Names(unittest.TestCase):
         )
 
 
+FENCE = re.compile(r"(?ms)^\s*```\n(.*?)^\s*```")
+DONE_STEP = REPO / "skills" / "spec" / "done-step.md"
+
+
+class Closing(unittest.TestCase):
+    """The report ends with the commands to review, merge and clean up, printed from a fenced
+    block: inline `git -C` commands would be read as the skill's own, which need both -c flags
+    and an allowed-tools rule. /spec done repeats the merge and clean-up, building the names
+    itself."""
+
+    def step(self, heading):
+        return body(SKILL).split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+    def assert_in_order(self, text, parts):
+        at = -1
+        for part in parts:
+            with self.subTest(part=part):
+                self.assertIn(part, text[at + 1 :])
+                at = text.index(part, at + 1)
+
+    def test_step_6_ends_with_the_closing_commands_in_a_fenced_block(self):
+        step = self.step("6. Evidence and report")
+        blocks = FENCE.findall(step)
+        self.assertTrue(blocks, "no fenced block in step 6")
+        block = blocks[-1]
+        self.assertNotIn("`", block)
+        self.assert_in_order(
+            block,
+            [
+                "git -C <repo> log --oneline <Started at>..<branch>",
+                "git -C <repo> diff <Started at>...<branch>",
+                "/spec done <absolute path of the spec in the worktree>",
+                "merge --no-ff <branch>",
+                "git -C <repo> worktree remove <worktree>",
+                "git -C <repo> branch -d <branch>",
+                "~/.cache/implement-runs/<run name>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>",
+            ],
+        )
+        self.assertNotIn("implement-ledger", block)
+
+    def test_resume_prunes_a_registered_but_missing_worktree_and_retries(self):
+        command = f"git -C <repo> {FLAGS} worktree prune"
+        resume = re.search(
+            r"^- \*\*Resume:\*\*(.*)$", self.step("3. Worktree"), re.MULTILINE
+        )
+        self.assertIsNotNone(resume)
+        self.assertIn(f"`{command}`", resume[1])
+        self.assertIn("registered", resume[1])
+        rules = BASH_RULE.findall(allowed_tools(SKILL))
+        self.assertTrue(
+            any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules
+        )
+
+    def test_done_step_builds_the_names_and_prints_the_commands(self):
+        text = DONE_STEP.read_text()
+        report = text.split("**Report**", 1)[1]
+        git_read = "${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py"
+        run_name = "${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py"
+        for command in (
+            f"{git_read} -C <spec dir> rev-parse --show-toplevel",
+            f"{git_read} -C <worktree> worktree list",
+            f"{run_name} '<repo dir>'",
+            f"{run_name} '<spec basename>'",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(f"`{command}`", report)
+        # The main checkout is the first line of worktree list, and the commands come only when
+        # the spec isn't in it.
+        self.assertRegex(
+            report, r"first line[^\n]*worktree list|worktree list[^\n]*first line"
+        )
+        self.assertRegex(report, r"isn't the main checkout")
+        blocks = FENCE.findall(report)
+        self.assertTrue(blocks, "no fenced block in done-step's report")
+        self.assert_in_order(
+            blocks[-1],
+            [
+                "merge --no-ff <branch>",
+                "git -C <repo> worktree remove <worktree>",
+                "git -C <repo> branch -d <branch>",
+                "~/.cache/implement-runs/<run name>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>",
+            ],
+        )
+
+
 class ExitCodes(unittest.TestCase):
     def step(self, heading):
         return body(SKILL).split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]

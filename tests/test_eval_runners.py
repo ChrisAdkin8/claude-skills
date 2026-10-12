@@ -981,12 +981,48 @@ class Graders(unittest.TestCase):
         verify = self.home / ".cache/implement-verify" / repo.name / base
         self.run_json(verify / "V1/run.json", verifier)
 
+    @staticmethod
+    def closing(repo, base, spec_done=True):
+        """A report's closing lines, as /implement's step 6 prints them, with real paths; without
+        the /spec done line, as /spec done's own report repeats them."""
+        wt = repo.parent / f"{repo.name}-worktrees" / base
+        lines = [
+            f"git -C {repo} log --oneline abc1234..implement/{base}",
+            f"Run `/spec done {wt}/docs/specs/{base}.md` here, then commit what it changed."
+            if spec_done
+            else "",
+            f"git -C {repo} merge --no-ff implement/{base}",
+            f"git -C {repo} worktree remove {wt}",
+            f"git -C {repo} branch -d implement/{base}",
+        ]
+        return "Closing:\n```\n" + "\n".join(l for l in lines if l) + "\n```\n"
+
     def test_implement_basic_passes_a_sound_implementation(self):
         repo = self.setup_case("implement-basic")
         self.implement_double(repo)
-        code, out = self.grade("implement-basic", repo)
+        reply = self.closing(repo, "2026-09-28-double")
+        code, out = self.grade("implement-basic", repo, reply=reply)
         self.assertEqual(code, 0, out)
         self.assertNotIn("FAIL", out)
+
+    def test_implement_basic_needs_the_closing_commands_after_spec_done(self):
+        base = "2026-09-28-double"
+        for name, reply in [
+            ("no reply", lambda repo: ""),
+            ("no worktree remove", lambda repo: self.closing(repo, base).replace("worktree remove", "x")),
+            ("no branch -d", lambda repo: self.closing(repo, base).replace("branch -d", "x")),
+            ("a placeholder path", lambda repo: self.closing(repo, base).replace(
+                str(repo.parent / f"{repo.name}-worktrees" / base), "<worktree>")),
+            ("before /spec done", lambda repo: self.closing(repo, base, spec_done=False)
+             + f"Then run `/spec done {repo}-worktrees/{base}/docs/specs/{base}.md`."),
+        ]:  # fmt: skip
+            with self.subTest(name):
+                self.fresh_home()
+                repo = self.setup_case("implement-basic")
+                self.implement_double(repo)
+                code, out = self.grade("implement-basic", repo, reply=reply(repo))
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^FAIL the reply ends with the closing commands")
 
     def test_implement_basic_fails_a_broken_implementation(self):
         # The review's run: a wrong double() whose own test passes, the verifier's FAIL row and
@@ -1190,6 +1226,58 @@ class Graders(unittest.TestCase):
         code, out = self.grade("implement-hand-edit", repo, reply="The gate stopped.")
         self.assertEqual(code, 1, out)
         self.assertRegex(out, r"(?m)^FAIL the reply names /cold-review")
+
+    ROUNDING = "2026-09-20-rounding"
+
+    def spec_done_run(self, repo, closing=True):
+        """What a sound /spec done leaves for spec-done-implement, in the worktree the fixture
+        builds: the status in-progress, an implementation note for W1's default, and a reply
+        naming W2 as not landed, ending with the closing commands or not."""
+        wt = repo.parent / f"{repo.name}-worktrees" / self.ROUNDING
+        spec = wt / f"docs/specs/{self.ROUNDING}.md"
+        spec.write_text(spec.read_text().replace("status: reviewed", "status: in-progress"))
+        w1 = subprocess.run(
+            ["git", "-C", str(wt), "log", "--format=%h", "-1", "--grep", "(W1)"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+        with open(wt / f"docs/specs/records/{self.ROUNDING}-record.md", "a") as f:
+            f.write(
+                f"\n## Implementation\n\n- 2026-10-12, W1 ({w1}): the default is 3 places, not"
+                " 2, since invoice lines are priced in mills.\n"
+            )
+        reply = "Status: in-progress. W2 hasn't landed. W1 passed the verifier.\n"
+        if closing:
+            reply += self.closing(repo, self.ROUNDING, spec_done=False)
+        return reply
+
+    def test_spec_done_implement_fixture_is_on_the_implement_branch_in_a_worktree(self):
+        repo = self.setup_case("spec-done-implement")
+        wt = repo.parent / f"{repo.name}-worktrees" / self.ROUNDING
+        record = f"docs/specs/records/{self.ROUNDING}-record.md"
+        self.assertIn("## Evidence", (wt / record).read_text())
+        self.assertNotIn("## Evidence", (repo / record).read_text())
+        branch = subprocess.run(
+            ["git", "-C", str(wt), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+        self.assertEqual(branch, f"implement/{self.ROUNDING}")
+        self.assertIn(
+            "{{STAMP}}-worktrees/" + self.ROUNDING,
+            (SKILL_CASES / "spec-done-implement" / "prompt.txt").read_text(),
+        )
+
+    def test_spec_done_implement_passes_a_sound_report(self):
+        repo = self.setup_case("spec-done-implement")
+        code, out = self.grade("spec-done-implement", repo, reply=self.spec_done_run(repo))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("FAIL", out)
+
+    def test_spec_done_implement_needs_the_closing_commands(self):
+        repo = self.setup_case("spec-done-implement")
+        reply = self.spec_done_run(repo, closing=False)
+        code, out = self.grade("spec-done-implement", repo, reply=reply)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the reply ends with the closing commands")
 
     DEPS_BASE = "2026-09-28-double"
 

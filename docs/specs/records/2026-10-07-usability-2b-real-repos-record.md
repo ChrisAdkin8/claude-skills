@@ -88,3 +88,7 @@ Needs a run: 7
 
 - Question 1: Route: deferred. The spiker's sandbox denies reads of `~/code` and has no network, so it can't build the test worktree or run the verifier's sandbox inside its own; the user deferred it on 2026-10-12 to a later part with its own review, since any way it finds changes the verifier's sandbox. W4 doesn't need the answer (delta review row 8's fold).
 - Question 2: Route: deferred. For information only: it changes no work item.
+
+## Evidence
+
+- Started at d0ee989

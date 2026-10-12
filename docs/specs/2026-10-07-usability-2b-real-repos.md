@@ -1,7 +1,7 @@
 ---
 title: "Usability, part 2b: /implement on real repos"
 created: 2026-10-07
-status: reviewed # draft | reviewed | in-progress | done | superseded
+status: in-progress # draft | reviewed | in-progress | done | superseded
 research: none
 idea: none
 read-at: b97e323

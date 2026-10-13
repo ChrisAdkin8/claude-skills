@@ -624,6 +624,8 @@ class RunImplementer(unittest.TestCase):
                 code, out = self.launch(self.worktree, self.run_dir)
                 self.assertEqual(code, 4, out)
                 self.assertIn("modules/sub/config sets", out)
+                # A submodule program is no user's own git write: no line says carry on.
+                self.assertNotIn(self.CARRY_ON, out)
 
     def test_a_commit_in_the_main_checkout_is_named_not_refused(self):
         self.brief()

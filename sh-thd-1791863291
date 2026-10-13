@@ -1,0 +1,5 @@
+import re, sys
+
+fields = sys.argv[1].split()
+m = re.fullmatch(r"[0-9]+(\.[0-9]+)*", fields[0]) if fields else None
+sys.exit(0 if m and tuple(map(int, fields[0].split("."))) >= (2, 1, 277) else 1)

@@ -41,8 +41,9 @@
 # named as `changed: <file> sets <key>`. Another worktree's entry under worktrees/ removed whole,
 # or a new one with the shape `git worktree add` gives it, as the user's own `git worktree add` or
 # `remove` in another checkout make, passes too; any other change to a worktree's entry doesn't. No reply.md is written, so
-# act on nothing, and run no git command in the repo or the worktree; the git check's message ends
-# with how to carry on if the user made the change themselves, the ledger check's doesn't. 4 comes before 3 and before
+# act on nothing, and run no git command in the repo or the worktree; when it names a git file, the
+# git check's message ends with how to carry on if the user made the change themselves, the ledger
+# check's doesn't. 4 comes before 3 and before
 # claude's own status. Exit 5: the run found no Claude account to use; the script says how to give
 # it one, after 4 and before 3, and /implement stops and relays it. A ref or HEAD in the shared git
 # dir that moved during the call is named in a `run-implementer: moved during the run: <ref> <old>
@@ -666,10 +667,14 @@ git_unchanged() {
   echo "run-implementer: exit 4: the call changed the repo's git config, hooks or pointers, named" \
     "above; no reply was written: act on nothing, and run no git command in the repo or the" \
     "worktree until the user has checked them" >&2
-  # The way on, for a change the user made themselves; only here, not after a ledger change.
-  echo "run-implementer: If you changed this yourself during the run, check it, then run" \
-    "\`/implement <spec>\` again to carry on." >&2
-  echo "run-implementer: Otherwise, don't run git there until you have." >&2
+  # The way on, for a change the user made themselves to a git file (a `changed:` line); not
+  # after a ledger change, nor for a submodule program (`program:` only), which no user's own git
+  # write leaves.
+  if grep -q '^changed: ' <<< "$changed"; then
+    echo "run-implementer: If you changed this yourself during the run, check it, then run" \
+      "\`/implement <spec>\` again to carry on." >&2
+    echo "run-implementer: Otherwise, don't run git there until you have." >&2
+  fi
   return 1
 }
 

@@ -45,7 +45,7 @@ reviewer runs, and in the final report. When it returns, carry on from the first
    - `full`: no saved review. Carry on with the full review.
    - `delta`: the delta review, from the `diff:` command and `logged:` lines it printed. Run
      `diff:` exactly as printed; the prompt gives it starting with `git` (step 4). If `headings:`
-     names parts no logged line covers, say so in one line and offer to log them.
+     names parts no logged line covers, say `Not logged: <those headings>` in one line and offer to log them.
    - `unlogged`: say so, show `stat:` and `headings:`, and draft one `Not reviewed:` line per
      change; once the user confirms them, add them to the record under
      `## Changes since the review` (lines anywhere else don't count), and do the delta review.

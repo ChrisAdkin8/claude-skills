@@ -91,7 +91,7 @@ An **implementation spec** gets these lines added to "How to go about it", after
 
 ## 3. Gather pointers
 
-Collect only pointers, with Glob and grep, one command per Bash call here and in every step (a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user):
+Collect only pointers, with Glob and grep (never `rg`), and git through `git-read.py`, one command per Bash call here and in every step (a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user):
 
 - the repo root and the commit it's read at; for a spec, also the repo its `path:line` citations
   point into, if different;

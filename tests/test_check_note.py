@@ -451,6 +451,101 @@ class UnverifiedMarks(unittest.TestCase):
         self.assertIn("isn't marked *(unverified)*", out)
 
 
+class Traceable(unittest.TestCase):
+    """Every source must be one a reader can go back to."""
+
+    SPEC = "[Gadget spec](https://example.com/gadgets): boxes of 12."
+
+    def result(self, source, *flags):
+        text = FIXTURE.read_text()
+        self.assertIn(self.SPEC, text)
+        return check(text.replace(self.SPEC, source), *flags)
+
+    def test_untraceable_source(self):
+        out, result = self.result("A blog post I read: boxes of 12.")
+        self.assertEqual(result, "RESULT: PASS", out)
+        self.assertRegex(out, r"WARN: sources a reader can't go back to: 2\.")
+        out, result = self.result("A blog post I read: boxes of 12.", "--headroom")
+        self.assertEqual(result, "RESULT: FAIL", out)
+
+    def test_traceable_sources_are_quiet(self):
+        for source in (
+            self.SPEC,
+            "`gh api repos/o/r --jq .stargazers_count`: 12.",
+            "Price List API, GET https://pricing.example.com/x: 12.",
+            '[Attention evidence](../projects/mindshare/attention-evidence.md): boxes of 12.',
+            "The runbook, ~/code/app/README: boxes of 12.",
+            'Web searches on 2026-09-15 for "gadget boxes": nothing found.',
+            "Gadget spec, boxes of 12:\n   https://example.com/gadgets",
+        ):
+            with self.subTest(source):
+                out, _ = self.result(source, "--headroom")
+                self.assertNotIn("go back to", out)
+
+
+class LooseFigures(unittest.TestCase):
+    """A figure in the Bottom line or Recommendation needs a cited claim behind it."""
+
+    def output(self, sentence, heading="## Bottom line\n\n", finding=""):
+        text = FIXTURE.read_text().replace(heading, heading + sentence + " ", 1)
+        return check(text.replace("### Counter", finding + "### Counter", 1))[0]
+
+    def test_uncited_figures_warn(self):
+        for sentence, figure in [
+            ("It costs $20 a month.", "20"),
+            ("Some 4,000 firms use it.", "4000"),
+            ("Version 3.2 is current.", "3.2"),
+            ("It saves 5 % of the bill.", "5"),
+        ]:
+            with self.subTest(sentence):
+                self.assertRegex(
+                    self.output(sentence), rf"WARN: figures in the Bottom line .*: {figure}\."
+                )
+
+    def test_recommendation_is_read_too(self):
+        out = self.output("Budget $75.", "## Recommendation\n\n")
+        self.assertRegex(out, r"WARN: figures in the Bottom line .*: 75\.")
+
+    def test_backed_marked_and_small_figures_are_quiet(self):
+        for sentence, finding in [
+            ("It costs $20 a month [1].", ""),
+            ("It costs $20 a month.", "The plan is $20 a month [1].\n\n"),
+            ("It costs $20 a month *(inferred)*.", ""),
+            ("Of the 3 options, qwen3.5:9b released on 10 August 2026 wins.", ""),
+            ("It shipped on 2026-08-10 on a t3.large.", ""),
+        ]:
+            with self.subTest(sentence):
+                self.assertNotIn("figures in the", self.output(sentence, finding=finding))
+
+
+class Evidence(unittest.TestCase):
+    """The Verification table's optional Evidence column."""
+
+    def with_evidence(self, quote):
+        text = FIXTURE.read_text()
+        for old, new in [
+            ("| Verdict | Resolution |\n|---|", "| Verdict | Resolution | Evidence |\n|---|---|"),
+            ("| [1] | CONFIRMED | |", f"| [1] | CONFIRMED | | {quote} |"),
+            ("boxes of 10, cited [2] |", 'boxes of 10, cited [2] | "boxes of 12" |'),
+        ]:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        return check(text)
+
+    def test_a_note_without_the_column_is_quiet(self):
+        self.assertNotIn("Evidence", check(FIXTURE.read_text())[0])
+
+    def test_filled_is_quiet(self):
+        out, result = self.with_evidence('"3 kg \\| each"')
+        self.assertEqual(result, "RESULT: PASS", out)
+        self.assertNotIn("Evidence", out)
+
+    def test_blank_confirmed_row_warns(self):
+        out, result = self.with_evidence("")
+        self.assertEqual(result, "RESULT: PASS", out)
+        self.assertRegex(out, r"WARN: CONFIRMED .* no Evidence .*'Widgets weigh 3 kg each'")
+
+
 class Markdown(unittest.TestCase):
     """Fences, tables, frontmatter lists and account IDs, read the way markdown and YAML do."""
 

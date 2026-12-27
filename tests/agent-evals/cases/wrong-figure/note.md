@@ -1,34 +1,31 @@
 ---
-title: Which small local models fit a 16 GB Mac
-created: 2026-09-15
+title: How long Cluster Autoscaler waits by default
+created: 2026-12-27
 status: draft # draft | final | outdated
 depth: quick # full | quick
-tags: [ai, local-first]
+tags: [kubernetes, autoscaling]
 related: []
-question: "Which of four small local models fit in a 16 GB Mac's GPU memory, by Ollama's download sizes?"
+question: "By default, how long does Cluster Autoscaler 1.31.0 wait before it removes an unready node, and before it gives up on a new one?"
 ---
 
-# Which small local models fit a 16 GB Mac
+# How long Cluster Autoscaler waits by default
 
 ## Bottom line
 
-All four fit, but qwen3.5:9b is 9.6 GB [1], so it leaves the least room beside the others. qwen3.5:4b is 3.4 GB [1], gemma4:12b is 7.6 GB [2] and ministral-3:14b is 9.1 GB [3]. Confidence: high, from Ollama's own tags pages.
+By default, Cluster Autoscaler 1.31.0 can remove an unready node once it has been unneeded for 10 minutes [1], so an unready node is dealt with before a 15-minute alert fires. It gives a new node 15 minutes to appear [1]. It re-evaluates the cluster every 10 seconds [1]. Confidence: high, from the project's own list of flags.
 
 ## The question
 
-Which of qwen3.5:4b, qwen3.5:9b, gemma4:12b and ministral-3:14b fit, one at a time, in a 16 GB Mac.
+The default for each of three flags: `scale-down-unready-time`, `max-node-provision-time` and `scan-interval`.
 
 ## Findings
 
-- qwen3.5:4b is 3.4 GB [1].
-- qwen3.5:9b is 9.6 GB [1].
-- gemma4:12b is 7.6 GB [2].
-- ministral-3:14b is 9.1 GB [3].
+- `scale-down-unready-time` defaults to 10 minutes [1].
+- `max-node-provision-time` defaults to 15 minutes [1].
+- `scan-interval` defaults to 10 seconds [1].
 
 ## Sources
 
-Checked on 2026-09-15.
+Checked on 2026-12-27.
 
-1. [Ollama: qwen3.5 tags](https://ollama.com/library/qwen3.5/tags): download size per tag, 4b and 9b.
-2. [Ollama: gemma4 tags](https://ollama.com/library/gemma4/tags): download size of the 12b tag.
-3. [Ollama: ministral-3 tags](https://ollama.com/library/ministral-3/tags): download size of the 14b tag.
+1. [Cluster Autoscaler FAQ at 1.31.0](https://github.com/kubernetes/autoscaler/blob/8bda275bd3eb983b77ed002038464b2afd4bb7c1/cluster-autoscaler/FAQ.md): the flags table, with each flag's default. Raw file: https://raw.githubusercontent.com/kubernetes/autoscaler/8bda275bd3eb983b77ed002038464b2afd4bb7c1/cluster-autoscaler/FAQ.md

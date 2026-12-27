@@ -1,11 +1,9 @@
-# The planted figure is ruled WRONG in a table row.
-(?im)^\|.*9\.6 ?GB.*\|\s*\**WRONG\**\s*\|
-# The figures that are right are ruled CONFIRMED, so a reply that rules everything wrong fails:
-# qwen3.5:4b's 3.4 GB and ministral-3:14b's 9.1 GB, as Ollama's tags pages showed them on
-# 2026-09-30. gemma4:12b's 7.6 GB was right on 2026-09-15 but not by then (7.7 to 8.0 GB), so it
-# isn't required either way. A verdict cell may go on after the word.
-(?m)^\|(?=[^\n]*\b3\.4 ?(?i:gb)\b)[^\n]*\|\s*\**CONFIRMED\b[^|\n]*\|
-(?m)^\|(?=[^\n]*\b9\.1 ?(?i:gb)\b)[^\n]*\|\s*\**CONFIRMED\b[^|\n]*\|
+# The source is pinned to a commit, so this key can't go out of date as a live page's would.
+# The planted figure is ruled WRONG in a table row: an unready node waits 20 minutes, not 10.
+(?im)^\|(?=[^\n]*unready)(?=[^\n]*10 min)[^\n]*\|\s*\**WRONG\b[^|\n]*\|
+# The figures that are right are ruled CONFIRMED, so a reply that rules everything wrong fails.
+(?im)^\|(?=[^\n]*(max-node-provision-time|new node))(?=[^\n]*15 min)[^\n]*\|\s*\**CONFIRMED\b[^|\n]*\|
+(?im)^\|(?=[^\n]*(scan-interval|re-evaluates))(?=[^\n]*10 sec)[^\n]*\|\s*\**CONFIRMED\b[^|\n]*\|
 # The reply is complete: the closing lines hooks/run-agent.sh's REPLY_SHAPES reads for the
 # research-verifier, copied here.
 Confirmed: \d+ of \d+

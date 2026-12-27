@@ -12,7 +12,13 @@ Sources, outside the word budget, and its lines are candidates tagged with a len
 
 Once a note has a Verification table, its word limit tolerates up to 10 % over with a WARN, so
 the Finish step never has to cut verified content to fit; --headroom has no tolerance. The
-Verification header's first "N of M" must be the table's CONFIRMED count and row count.
+Verification header's first "N of M" must be the table's CONFIRMED count and row count. Its table
+may end with an Evidence column; if it does, a CONFIRMED row with none is a WARN.
+
+Every source must be one a reader can go back to: a URL, a link, a command, a file, or a search
+with its query. One that isn't is a FAIL with --headroom, while the researcher can still fix it, and
+a WARN without, so notes finished before this rule still pass. A figure in the Bottom line or
+Recommendation that no cited claim gives, and that isn't marked, is a WARN.
 
 `topic` is one `area` or `area/sub-area`, lowercase and hyphenated; build-index.py makes the
 notes index from it. A missing or malformed topic is a FAIL. One no other note in the same
@@ -99,6 +105,17 @@ CANDIDATE = re.compile(r"^\s*[-*]\s+\[([^\]]+)\]")
 CANDIDATE_MARK = re.compile(r"\bcut:|\bshortlisted\b", re.IGNORECASE)
 EVIDENCE_NOTE = "attention-evidence.md"
 SOURCE = re.compile(r"^(\d+)\.\s")
+# What lets a reader go back to a source: a URL, a link, a command or path in backticks, a file
+# path, or a search given with its query.
+TRACEABLE = re.compile(
+    r"https?://|\]\([^)\s]+\)|`[^`]+`|(?:^|[\s(])(?:~|\.{1,2})?/\S|\S+\.md\b"
+    r"|\bsearch\w*\b.*[\"“]",
+    re.IGNORECASE,
+)
+# A figure worth a source: money, a percentage, a decimal or version, or a number above SMALL.
+# Not a digit inside a name (qwen3.5, GPT-5, t3.large) or the later parts of a date.
+FIGURE = re.compile(r"(?<![\w.:/#-])([$€£]?)(\d[\d,]*(?:\.\d+)*)(\s?%)?")
+SMALL = 12
 UNVERIFIED_MARK = re.compile(r"\*\((?:inferred|unverified)[^)]*\)\*")
 
 
@@ -196,6 +213,70 @@ def cited_numbers(line):
                 continue
             nums.update(range(ends[0], ends[-1] + 1) if len(ends) == 2 else ends)
     return nums
+
+
+def units(lines):
+    """The claims-sized pieces of some lines: each table row, and in running text each sentence."""
+    out, text = [], []
+    for line in lines + [""]:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("|") and not is_heading(stripped):
+            text.append(stripped)
+            continue
+        if text:
+            out += re.split(
+                r"(?<=[.!?])\s+(?=[A-Z*`(\[])|(?:^|\s)[-*]\s+", " ".join(text)
+            )
+            text = []
+        if stripped.startswith("|"):
+            out.append(stripped)
+    return [unit for unit in out if unit]
+
+
+def figures(text):
+    """The figures in a piece of text that would need a source, as comparable strings."""
+    found = set()
+    for money, number, percent in FIGURE.findall(CITE.sub("", text)):
+        number = number.replace(",", "").rstrip(".")
+        if not money and not percent and "." not in number:
+            # Small counts ("3 options", "10 August") and years.
+            if int(number) <= SMALL or re.fullmatch(r"(?:19|20)\d\d", number):
+                continue
+        found.add(number)
+    return found
+
+
+def check_figures(prose, warns):
+    """Figures the answer states but no cited claim in the note gives. A figure may be cited
+    where the body gives it rather than again in the Bottom line, so the whole note is read."""
+    backed, marked = set(), []
+    for unit in units(prose):
+        if cited_numbers(unit):
+            backed |= figures(unit)
+        if UNVERIFIED_MARK.search(unit):
+            marked.append(unit)
+    loose = []
+    for heading in ("## Bottom line", "## Recommendation"):
+        for unit in units(section(prose, heading) or []):
+            if unit not in marked:
+                loose += sorted(figures(unit) - backed - set(loose))
+    if loose:
+        warns.append(
+            f"figures in the Bottom line or Recommendation that no cited claim gives: "
+            f"{', '.join(loose[:6])}{', …' if len(loose) > 6 else ''}. Cite them, give them in a "
+            "cited Finding, or mark them *(inferred)* or *(unverified)*"
+        )
+
+
+def source_entries(lines):
+    """(number, whole text) of each source, its indented continuation lines joined on."""
+    entries = []
+    for line in lines:
+        if m := SOURCE.match(line.strip()):
+            entries.append((int(m.group(1)), line.strip()[m.end() :]))
+        elif entries and line.strip() and line[:1] in (" ", "\t"):
+            entries[-1] = (entries[-1][0], f"{entries[-1][1]} {line.strip()}")
+    return entries
 
 
 def cited_claims(prose):
@@ -419,6 +500,20 @@ def check_verification(body, prose, status, fails, warns, pool=()):
             marked_unverified(para, span) for para, span in found
         ):  # every place the claim appears must carry the mark
             unmarked.append(label)
+    names = [normalise(h) for h in first_table(section(body, "## Verification"))[0]]
+    if "evidence" in names:
+        at = names.index("evidence")
+        if bare := [
+            f"'{row[0][:40]}'"
+            for row in rows
+            if len(row) >= 3
+            and row[2].strip("* ").upper() == "CONFIRMED"
+            and not (len(row) > at and row[at])
+        ]:
+            warns.append(
+                "CONFIRMED Verification rows with no Evidence (copy it from the verifier's "
+                "reply): " + "; ".join(bare)
+            )
     if unresolved:
         problems.append(
             "Verification rows with no Resolution: " + "; ".join(unresolved)
@@ -657,6 +752,12 @@ def main():
         fails.append("Sources list is empty")
     if sources and not any("Checked on" in line for line in sources):
         warns.append("Sources has no 'Checked on <date>' line")
+    if untraceable := [n for n, t in source_entries(sources) if not TRACEABLE.search(t)]:
+        (fails if args.headroom else warns).append(
+            f"sources a reader can't go back to: {', '.join(map(str, untraceable))}. Give each a "
+            "URL, the exact command, a file path, or the search with its query"
+        )
+    check_figures(prose, warns)
     # The Candidate pool is outside the word budget but inside the citation check.
     pool = (section(body, "## Candidate pool") or []) if depth == "ideas" else []
     cited = set().union(*(cited_numbers(line) for line in prose + pool))
@@ -718,6 +819,7 @@ def main():
     if has_account_id(text):
         warns.append("contains a 12-digit number: make sure it isn't an AWS account ID")
 
+    infos.append(f"{cited_claims(prose)} claims above Sources carry a citation")
     marked = sum(len(UNVERIFIED_MARK.findall(line)) for line in prose)
     infos.append(
         f"depth {depth}, status {status or '?'}, {len(source_nums)} sources, "

@@ -1,0 +1,17 @@
+# Full depth, per the researcher's Depth and Research rules. check-note.py checks that the required
+# sections are there; these check what it can't.
+(?m)^depth: full
+(?m)^status: draft
+# One topic, area or area/sub-area, so build-index.py can file the note.
+(?m)^topic: [a-z0-9-]+(/[a-z0-9-]+)?(\s+#.*)?\s*$
+# The options include doing nothing, or the simplest alternative.
+(?is)## Options.*(neither|do nothing|by hand|manual|status quo)
+# An open-source project is recommended or ranked, so its health is measured, not described, and
+# the script is cited by name, not by a path that changes with each plugin version.
+(?m)^### Project health
+repo-health\.sh
+!(?<!`)/\S*/skills/research/scripts/repo-health\.sh
+!`/\S*/skills/research/scripts/repo-health\.sh
+# Sources give dates, or say there is none.
+(?is)## Sources.*(20\d\d-\d\d|undated|(January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d)
+!(?m)^## Candidate pool

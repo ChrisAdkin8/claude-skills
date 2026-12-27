@@ -29,7 +29,7 @@
 #                 implement-case-settings.json (the sandbox off) for an /implement case, whose
 #                 worktree, commits and ~/.cache/implement-runs writes the sandbox refuses.
 # prompt.txt may use {{NOTE}}, filled in with ~/notes/research/eval-<case>-<stamp>.md, and {{STAMP}}.
-# grade.py gets that path as EVAL_NOTE, and `git -C ~/notes status --porcelain` from before and
+# setup.sh and grade.py get that path as EVAL_NOTE, and grade.py `git -C ~/notes status --porcelain` from before and
 # after the case, eval notes left out, as NOTES_BEFORE and NOTES_AFTER. Afterwards the note, the
 # ~/code fixture and the agent run dirs named eval-<case>-<stamp>* are copied to the results and
 # removed, and so are an /implement case's worktrees (~/code/eval-<case>-<stamp>-worktrees), its
@@ -97,7 +97,7 @@ run_case() {
     || { echo "FAIL $c (settings)"; echo FAIL > "$out/$c.result"; rm -rf "$work"; return; }
   settings="$out/$c.settings.json"
   prompt=$(sed -e "s#{{NOTE}}#$note#g" -e "s#{{STAMP}}#$stamp#g" "$dir/prompt.txt")
-  "$dir/setup.sh" "$work" > "$out/$c.setup" 2>&1 || { echo "FAIL $c (setup)"; echo FAIL > "$out/$c.result"; rm -rf "$work"; return; }
+  EVAL_NOTE="$note" "$dir/setup.sh" "$work" > "$out/$c.setup" 2>&1 || { echo "FAIL $c (setup)"; echo FAIL > "$out/$c.result"; rm -rf "$work"; return; }
   before=$(notes_status)
   # Only Skill is pre-approved, and edits aren't accepted wholesale, so the skill's own
   # allowed-tools decide what runs, as for a user: a bare tool name here would approve every use

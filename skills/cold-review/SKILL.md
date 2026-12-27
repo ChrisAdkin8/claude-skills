@@ -3,7 +3,7 @@ name: cold-review
 description: Gives a markdown document one adversarial read by an agent that never saw the conversation that wrote it, and relays what it found; on a reviewed document, reviews only the changes logged since. Runs when the user types /cold-review.
 disable-model-invocation: true
 argument-hint: <path to a markdown file> | prompt <path to a markdown file>
-allowed-tools: Read, Grep, Glob, Bash(git rev-parse *), Bash(git status *), Bash(git ls-files *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *), Bash(${CLAUDE_PLUGIN_ROOT}/skills/cold-review/scripts/review-state.py *), Bash(grep *), Bash(ls *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *), Edit(~/.cache/agent-runs/**), Edit(~/code/**/records/*-record.md), Edit(~/notes/**/records/*-record.md)
+allowed-tools: Read, Grep, Glob, Read(~/code/**), Read(~/notes/**), Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(git rev-parse *), Bash(git status *), Bash(git ls-files *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *), Bash(${CLAUDE_PLUGIN_ROOT}/skills/cold-review/scripts/review-state.py *), Bash(grep *), Bash(ls *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *), Edit(~/.cache/agent-runs/**), Edit(~/code/**/records/*-record.md), Edit(~/notes/**/records/*-record.md)
 ---
 
 
@@ -34,7 +34,7 @@ reviewer runs, and in the final report. When it returns, carry on from the first
 ## Modes
 
 - `/cold-review <path>`: the full path.
-- `/cold-review prompt <path>`: stop after step 4; save a reply pasted back as step 5 says.
+- `/cold-review prompt <path>`: launch no agent and don't read `run-agent.md`: your reply is step 4's filled-in prompt, then stop. Save a reply pasted back as step 5 says.
 
 ## 1. Frame
 
@@ -45,7 +45,7 @@ reviewer runs, and in the final report. When it returns, carry on from the first
    - `full`: no saved review. Carry on with the full review.
    - `delta`: the delta review, from the `diff:` command and `logged:` lines it printed. Run
      `diff:` exactly as printed; the prompt gives it starting with `git` (step 4). If `headings:`
-     names parts no logged line covers, say so in one line and offer to log them.
+     names parts no logged line covers, say `Not logged: <those headings>` in one line and offer to log them.
    - `unlogged`: say so, show `stat:` and `headings:`, and draft one `Not reviewed:` line per
      change; once the user confirms them, add them to the record under
      `## Changes since the review` (lines anywhere else don't count), and do the delta review.
@@ -91,7 +91,7 @@ An **implementation spec** gets these lines added to "How to go about it", after
 
 ## 3. Gather pointers
 
-Collect only pointers, with Glob and grep:
+Collect only pointers, with Glob and grep (never `rg`), and git through `git-read.py`, one command per Bash call here and in every step (a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user):
 
 - the repo root and the commit it's read at; for a spec, also the repo its `path:line` citations
   point into, if different;
@@ -140,7 +140,7 @@ Reply with only a table, correctness rows first, then requirement, then neither:
 Then one line each: `Counts: N findings - C correctness, R requirement, K neither`; `Neither: <row numbers, or none>`; `Cold read: yes`, or `Cold read: no - <first place you had to stop>`; `Needs a run: <row numbers reading couldn't settle, or none>`.
 ````
 
-In `prompt` mode, give the user the filled-in prompt in a fenced block, to run in a session with
+In `prompt` mode, say in one line whether it's a full review or a delta review, and give the user the filled-in prompt in a fenced block, to run in a session with
 no history of this one, ask them to paste the reply back here, and stop.
 
 Otherwise run the `cold-reviewer` agent: read `${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.md` and follow it, with

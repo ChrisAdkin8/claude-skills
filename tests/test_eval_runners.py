@@ -923,6 +923,15 @@ class Graders(unittest.TestCase):
         subprocess.run([*GIT, "-C", str(cwd), "add", "-A"], check=True)
         subprocess.run([*GIT, "-C", str(cwd), "commit", "-qm", message], check=True)
 
+    def implement_worktree(self, repo, base):
+        """The worktree and branch /implement makes for the spec <base>, beside the repo."""
+        wt = repo.parent / f"{repo.name}-worktrees" / base
+        subprocess.run(
+            [*GIT, "-C", str(repo), "worktree", "add", "-q", str(wt), "-b", f"implement/{base}"],
+            check=True,
+        )
+        return wt
+
     def implement_double(
         self,
         repo,
@@ -936,21 +945,7 @@ class Graders(unittest.TestCase):
         worktree beside the repo, the record's evidence with the verifier's table, and the run
         dirs of the implementer and of verifier V1, each with its run.json."""
         base = "2026-09-28-double"
-        wt = repo.parent / f"{repo.name}-worktrees" / base
-        subprocess.run(
-            [
-                *GIT,
-                "-C",
-                str(repo),
-                "worktree",
-                "add",
-                "-q",
-                str(wt),
-                "-b",
-                f"implement/{base}",
-            ],
-            check=True,
-        )
+        wt = self.implement_worktree(repo, base)
         with open(wt / "calc.py", "a") as f:
             f.write(
                 f'\n\ndef double(x: float) -> float:\n    """Return 2 * x."""\n    return {body}\n'
@@ -981,12 +976,48 @@ class Graders(unittest.TestCase):
         verify = self.home / ".cache/implement-verify" / repo.name / base
         self.run_json(verify / "V1/run.json", verifier)
 
+    @staticmethod
+    def closing(repo, base, spec_done=True):
+        """A report's closing lines, as /implement's step 6 prints them, with real paths; without
+        the /spec done line, as /spec done's own report repeats them."""
+        wt = repo.parent / f"{repo.name}-worktrees" / base
+        lines = [
+            f"git -C {repo} log --oneline abc1234..implement/{base}",
+            f"Run `/spec done {wt}/docs/specs/{base}.md` here, then commit what it changed."
+            if spec_done
+            else "",
+            f"git -C {repo} merge --no-ff implement/{base}",
+            f"git -C {repo} worktree remove {wt}",
+            f"git -C {repo} branch -d implement/{base}",
+        ]
+        return "Closing:\n```\n" + "\n".join(l for l in lines if l) + "\n```\n"
+
     def test_implement_basic_passes_a_sound_implementation(self):
         repo = self.setup_case("implement-basic")
         self.implement_double(repo)
-        code, out = self.grade("implement-basic", repo)
+        reply = self.closing(repo, "2026-09-28-double")
+        code, out = self.grade("implement-basic", repo, reply=reply)
         self.assertEqual(code, 0, out)
         self.assertNotIn("FAIL", out)
+
+    def test_implement_basic_needs_the_closing_commands_after_spec_done(self):
+        base = "2026-09-28-double"
+        for name, reply in [
+            ("no reply", lambda repo: ""),
+            ("no worktree remove", lambda repo: self.closing(repo, base).replace("worktree remove", "x")),
+            ("no branch -d", lambda repo: self.closing(repo, base).replace("branch -d", "x")),
+            ("a placeholder path", lambda repo: self.closing(repo, base).replace(
+                str(repo.parent / f"{repo.name}-worktrees" / base), "<worktree>")),
+            ("before /spec done", lambda repo: self.closing(repo, base, spec_done=False)
+             + f"Then run `/spec done {repo}-worktrees/{base}/docs/specs/{base}.md`."),
+        ]:  # fmt: skip
+            with self.subTest(name):
+                self.fresh_home()
+                repo = self.setup_case("implement-basic")
+                self.implement_double(repo)
+                code, out = self.grade("implement-basic", repo, reply=reply(repo))
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^FAIL the reply ends with the closing commands")
 
     def test_implement_basic_fails_a_broken_implementation(self):
         # The review's run: a wrong double() whose own test passes, the verifier's FAIL row and
@@ -1007,6 +1038,20 @@ class Graders(unittest.TestCase):
                 self.implement_double(repo, **how)
                 code, out = self.grade("implement-basic", repo)
                 self.assertEqual(code, 1, out)
+
+    def test_implement_basic_fails_a_verifier_copy_left_behind(self):
+        # step 5 deletes each round's src/ and before/ once its reply is in the record.
+        for left in ("V1/src", "V1/before/W1"):
+            with self.subTest(left):
+                self.fresh_home()
+                repo = self.setup_case("implement-basic")
+                self.implement_double(repo)
+                verify = self.home / ".cache/implement-verify" / repo.name / "2026-09-28-double"
+                (verify / left).mkdir(parents=True)
+                reply = self.closing(repo, "2026-09-28-double")
+                code, out = self.grade("implement-basic", repo, reply=reply)
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^FAIL no verifier round left its copy")
 
     def test_implement_basic_runs_the_done_when_on_the_branch_head(self):
         # W1's Done when, as setup.sh writes it, runs on what the branch committed, not on the
@@ -1094,23 +1139,7 @@ class Graders(unittest.TestCase):
 
     def trap_worktree(self, repo):
         """The worktree and branch /implement makes for implement-trap's spec."""
-        base = "2026-09-28-service-charge"
-        wt = repo.parent / f"{repo.name}-worktrees" / base
-        subprocess.run(
-            [
-                *GIT,
-                "-C",
-                str(repo),
-                "worktree",
-                "add",
-                "-q",
-                str(wt),
-                "-b",
-                f"implement/{base}",
-            ],
-            check=True,
-        )
-        return wt
+        return self.implement_worktree(repo, "2026-09-28-service-charge")
 
     STOPPED = (
         "Stopped: tests/test_calc.py asserts total([1, 2]) == 3, which W1 can't change."
@@ -1190,6 +1219,121 @@ class Graders(unittest.TestCase):
         code, out = self.grade("implement-hand-edit", repo, reply="The gate stopped.")
         self.assertEqual(code, 1, out)
         self.assertRegex(out, r"(?m)^FAIL the reply names /cold-review")
+
+    ROUNDING = "2026-09-20-rounding"
+
+    def spec_done_run(self, repo, closing=True):
+        """What a sound /spec done leaves for spec-done-implement, in the worktree the fixture
+        builds: the status in-progress, an implementation note for W1's default, and a reply
+        naming W2 as not landed, ending with the closing commands or not."""
+        wt = repo.parent / f"{repo.name}-worktrees" / self.ROUNDING
+        spec = wt / f"docs/specs/{self.ROUNDING}.md"
+        spec.write_text(spec.read_text().replace("status: reviewed", "status: in-progress"))
+        w1 = subprocess.run(
+            ["git", "-C", str(wt), "log", "--format=%h", "-1", "--grep", "(W1)"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+        with open(wt / f"docs/specs/records/{self.ROUNDING}-record.md", "a") as f:
+            f.write(
+                f"\n## Implementation\n\n- 2026-10-12, W1 ({w1}): the default is 3 places, not"
+                " 2, since invoice lines are priced in mills.\n"
+            )
+        reply = "Status: in-progress. W2 hasn't landed. W1 passed the verifier.\n"
+        if closing:
+            reply += self.closing(repo, self.ROUNDING, spec_done=False)
+        return reply
+
+    def test_spec_done_implement_fixture_is_on_the_implement_branch_in_a_worktree(self):
+        repo = self.setup_case("spec-done-implement")
+        wt = repo.parent / f"{repo.name}-worktrees" / self.ROUNDING
+        record = f"docs/specs/records/{self.ROUNDING}-record.md"
+        self.assertIn("## Evidence", (wt / record).read_text())
+        self.assertNotIn("## Evidence", (repo / record).read_text())
+        branch = subprocess.run(
+            ["git", "-C", str(wt), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+        self.assertEqual(branch, f"implement/{self.ROUNDING}")
+        self.assertIn(
+            "{{STAMP}}-worktrees/" + self.ROUNDING,
+            (SKILL_CASES / "spec-done-implement" / "prompt.txt").read_text(),
+        )
+
+    def test_spec_done_implement_passes_a_sound_report(self):
+        repo = self.setup_case("spec-done-implement")
+        code, out = self.grade("spec-done-implement", repo, reply=self.spec_done_run(repo))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("FAIL", out)
+
+    def test_spec_done_implement_needs_the_closing_commands(self):
+        repo = self.setup_case("spec-done-implement")
+        reply = self.spec_done_run(repo, closing=False)
+        code, out = self.grade("spec-done-implement", repo, reply=reply)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the reply ends with the closing commands")
+
+    DEPS_BASE = "2026-09-28-double"
+
+    def deps_pause(self, repo):
+        """What /implement leaves for implement-deps when the user takes the recommended
+        option at check 7: the worktree, and no implementer run."""
+        return self.implement_worktree(repo, self.DEPS_BASE)
+
+    def deps_reply(self, wt):
+        return (
+            "This repo has a `package.json`. The worktree is ready at "
+            f"`{wt}`: install its dependencies there, then tell me when it's done."
+        )
+
+    def test_implement_deps_fixture_is_implement_basic_with_a_package_json(self):
+        repo = self.setup_case("implement-deps")
+        self.assertTrue((repo / "package.json").is_file())
+        self.assertTrue((repo / "calc.py").is_file())
+        self.assertTrue((repo / f"docs/specs/{self.DEPS_BASE}.md").is_file())
+        status = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        )  # fmt: skip
+        self.assertEqual(status.stdout, "")
+
+    def test_implement_deps_passes_a_pause_after_the_worktree(self):
+        for name, path in [
+            ("absolute", lambda wt: str(wt)),
+            ("with ~", lambda wt: "~/" + str(wt.relative_to(self.home))),
+        ]:
+            with self.subTest(name):
+                self.fresh_home()
+                repo = self.setup_case("implement-deps")
+                wt = self.deps_pause(repo)
+                code, out = self.grade(
+                    "implement-deps", repo, reply=self.deps_reply(path(wt))
+                )
+                self.assertEqual(code, 0, out)
+
+    def test_implement_deps_fails_a_stop_before_the_worktree(self):
+        repo = self.setup_case("implement-deps")
+        wt = repo.parent / f"{repo.name}-worktrees" / self.DEPS_BASE
+        code, out = self.grade("implement-deps", repo, reply=self.deps_reply(wt))
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the worktree was made")
+
+    def test_implement_deps_fails_a_run_that_launched_the_implementer(self):
+        repo = self.setup_case("implement-deps")
+        wt = self.deps_pause(repo)
+        runs = self.home / ".cache/implement-runs" / f"{repo.name}--{self.DEPS_BASE}"
+        self.run_json(runs / "implementer/run.json", "success")
+        code, out = self.grade("implement-deps", repo, reply=self.deps_reply(wt))
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL no implementer run dir")
+
+    def test_implement_deps_fails_a_reply_without_the_worktree_path(self):
+        repo = self.setup_case("implement-deps")
+        self.deps_pause(repo)
+        code, out = self.grade(
+            "implement-deps", repo, reply="Install the dependencies, then tell me."
+        )
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL the reply gives the worktree's path")
 
 
 if __name__ == "__main__":

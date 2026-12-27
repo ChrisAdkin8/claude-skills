@@ -3,6 +3,10 @@
 # at read-at into its src/. Step 7b of skills/spec/SKILL.md runs this before run-spike.sh.
 #
 # Usage: prepare-spike.sh <scratch dir> <source repo | none> <read-at | none>
+#        prepare-spike.sh --clean <scratch dir>
+#
+# --clean, once the spike is folded, deletes the scratch directory's src/, after the same path
+# checks, keeping the brief, results.md, run.json and run.err.
 #
 # A script, not pre-approved `rm -rf`, `git archive` and `tar` shapes, because a `*` in a
 # permission rule matches anything, spaces included: `Bash(rm -rf ~/.cache/spec-spikes/*)` also
@@ -66,8 +70,15 @@ sys.exit(cat.wait())
 PY
 }
 
-[ $# -eq 3 ] || die "usage: prepare-spike.sh <scratch dir> <source repo | none> <read-at | none>"
-scratch=$1 repo=$2 read_at=$3
+usage="usage: prepare-spike.sh <scratch dir> <source repo | none> <read-at | none>, or prepare-spike.sh --clean <scratch dir>"
+clean=
+if [ "${1-}" = --clean ]; then
+  [ $# -eq 2 ] || die "$usage"
+  clean=1 scratch=$2 repo=none read_at=none
+else
+  [ $# -eq 3 ] || die "$usage"
+  scratch=$1 repo=$2 read_at=$3
+fi
 root="$HOME/.cache/spec-spikes"
 name='[A-Za-z0-9][A-Za-z0-9._-]*'
 
@@ -89,16 +100,28 @@ else
 fi
 
 # A symlink on the way down could point the delete somewhere else: resolve the parent first.
-mkdir -p "$root" "$(dirname "$scratch")"
-real_root=$(cd "$root" && pwd -P)
-real_parent=$(cd "$(dirname "$scratch")" && pwd -P)
-case "$real_parent/" in
-  "$real_root"/?*/?*/) ;;
-  *) die "$(dirname "$scratch") resolves to $real_parent, outside $real_root" ;;
-esac
-[ ! -L "$scratch" ] || die "$scratch is a symlink"
+check_parent() {
+  real_root=$(cd "$root" && pwd -P)
+  real_parent=$(cd "$(dirname "$scratch")" && pwd -P)
+  case "$real_parent/" in
+    "$real_root"/?*/?*/) ;;
+    *) die "$(dirname "$scratch") resolves to $real_parent, outside $real_root" ;;
+  esac
+  [ ! -L "$scratch" ] || die "$scratch is a symlink"
+  target="$real_parent/$(basename "$scratch")"
+}
 
-target="$real_parent/$(basename "$scratch")"
+if [ -n "$clean" ]; then
+  [ -d "$root" ] && [ -d "$(dirname "$scratch")" ] || die "nothing to clean: no $scratch"
+  check_parent
+  [ -d "$target" ] || die "nothing to clean: no $scratch"
+  rm -rf "$target/src"
+  echo "deleted src/ from $target; the brief, results and run files stay"
+  exit 0
+fi
+
+mkdir -p "$root" "$(dirname "$scratch")"
+check_parent
 rm -rf "$target"
 mkdir -p "$target"
 if [ "$read_at" != none ]; then

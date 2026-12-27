@@ -144,6 +144,35 @@ class Gate(unittest.TestCase):
             with self.subTest(carries_on=state):
                 self.assertIn(f"`{state}`", carry_on)
 
+    def test_check_7_flags_dependencies_before_any_spend(self):
+        # Neither sandbox has a network, so a repo whose checks need downloaded dependencies is
+        # flagged at the gate, before the implementer is launched, with a pause to install them.
+        check = self.check(7)
+        for manifest in (
+            "package.json", "pyproject.toml", "requirements*.txt", "uv.lock", "poetry.lock",
+            "Pipfile", "Cargo.toml", "go.mod", "Gemfile", "pom.xml", "build.gradle*",
+            "composer.json",
+        ):  # fmt: skip
+            with self.subTest(manifest=manifest):
+                self.assertIn(f"`{manifest}`", check)
+        # One question, the install option first and recommended, then carry on, then stop.
+        self.assertRegex(
+            check, r"[Ii]nstall[^\n]*\(recommended\)[^\n]*carry on[^\n]*stop"
+        )
+        text = body(SKILL)
+        step_3 = text.split("\n## 3. Worktree\n", 1)[1].split("\n## ", 1)[0]
+        # The pause: step 3 makes the worktree, prints its path and the install command, and
+        # ends the turn before step 4 launches anything.
+        pause = re.search(r"^- \*\*Dependencies:\*\*(.*)$", step_3, re.MULTILINE)
+        self.assertIsNotNone(pause, "no Dependencies pause in step 3")
+        for words in ("check 7", "<worktree>", "install command", "end your turn"):
+            with self.subTest(pause=words):
+                self.assertIn(words, pause[1])
+        self.assertLess(
+            text.index("\n7. **Dependencies.**"),
+            text.index("\n## 4. The implementer\n"),
+        )
+
 
 class Names(unittest.TestCase):
     """Names built from the repo folder and the spec's basename go through hooks/run-name.py, so
@@ -168,7 +197,10 @@ class Names(unittest.TestCase):
             ("<worktree>", "<repo>/../<safe repo>-worktrees/<safe basename>"),
             ("<branch>", "implement/<safe basename>"),
             ("<run name>", "<safe repo>--<safe basename>"),
-            ("<scratch V<n>>", "~/.cache/implement-verify/<safe repo>/<safe basename>/V<n>"),
+            (
+                "<scratch V<n>>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>/V<n>",
+            ),
             ("<record>", "<spec dir>/records/<basename>-record.md"),
         ):
             with self.subTest(name=name):
@@ -185,10 +217,141 @@ class Names(unittest.TestCase):
         ):
             with self.subTest(path=path.name):
                 self.assertNotIn("implement/<spec basename>", path.read_text())
-        self.assertIn("run-name.py", (REPO / "skills" / "spec" / "SKILL.md").read_text())
-        self.assertIn("run-name.py", (REPO / "skills" / "spec" / "done-step.md").read_text())
+        self.assertIn(
+            "run-name.py", (REPO / "skills" / "spec" / "SKILL.md").read_text()
+        )
+        self.assertIn(
+            "run-name.py", (REPO / "skills" / "spec" / "done-step.md").read_text()
+        )
         implementer = (REPO / "hooks" / "agents" / "implementer.md").read_text()
-        self.assertRegex(implementer, r"medium --fix <branch>`[^\n]*git branch --show-current")
+        self.assertRegex(
+            implementer, r"medium --fix <branch>`[^\n]*git branch --show-current"
+        )
+
+
+FENCE = re.compile(r"(?ms)^\s*```\n(.*?)^\s*```")
+DONE_STEP = REPO / "skills" / "spec" / "done-step.md"
+
+
+class Closing(unittest.TestCase):
+    """The report ends with the commands to review, merge and clean up, printed from a fenced
+    block: inline `git -C` commands would be read as the skill's own, which need both -c flags
+    and an allowed-tools rule. /spec done repeats the merge and clean-up, building the names
+    itself."""
+
+    def step(self, heading):
+        return body(SKILL).split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+    def assert_in_order(self, text, parts):
+        at = -1
+        for part in parts:
+            with self.subTest(part=part):
+                self.assertIn(part, text[at + 1 :])
+                at = text.index(part, at + 1)
+
+    def test_step_6_ends_with_the_closing_commands_in_a_fenced_block(self):
+        step = self.step("6. Evidence and report")
+        blocks = FENCE.findall(step)
+        self.assertTrue(blocks, "no fenced block in step 6")
+        block = blocks[-1]
+        self.assertNotIn("`", block)
+        self.assert_in_order(
+            block,
+            [
+                "git -C <repo> log --oneline <Started at>..<branch>",
+                "git -C <repo> diff <Started at>...<branch>",
+                "/spec done <absolute path of the spec in the worktree>",
+                "merge --no-ff <branch>",
+                "git -C <repo> worktree remove <worktree>",
+                "git -C <repo> branch -d <branch>",
+                "~/.cache/implement-runs/<run name>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>",
+            ],
+        )
+        self.assertNotIn("implement-ledger", block)
+
+    def test_resume_prunes_a_registered_but_missing_worktree_and_retries(self):
+        command = f"git -C <repo> {FLAGS} worktree prune"
+        resume = re.search(
+            r"^- \*\*Resume:\*\*(.*)$", self.step("3. Worktree"), re.MULTILINE
+        )
+        self.assertIsNotNone(resume)
+        self.assertIn(f"`{command}`", resume[1])
+        self.assertIn("registered", resume[1])
+        rules = BASH_RULE.findall(allowed_tools(SKILL))
+        self.assertTrue(
+            any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules
+        )
+
+    def test_done_step_builds_the_names_and_prints_the_commands(self):
+        text = DONE_STEP.read_text()
+        report = text.split("**Report**", 1)[1]
+        git_read = "${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py"
+        run_name = "${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py"
+        for command in (
+            f"{git_read} -C <spec dir> rev-parse --show-toplevel",
+            f"{git_read} -C <worktree> worktree list",
+            f"{run_name} '<repo dir>'",
+            f"{run_name} '<spec basename>'",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(f"`{command}`", report)
+        # The main checkout is the first line of worktree list, and the commands come only when
+        # the spec isn't in it.
+        self.assertRegex(
+            report, r"first line[^\n]*worktree list|worktree list[^\n]*first line"
+        )
+        self.assertRegex(report, r"isn't the main checkout")
+        blocks = FENCE.findall(report)
+        self.assertTrue(blocks, "no fenced block in done-step's report")
+        self.assert_in_order(
+            blocks[-1],
+            [
+                "merge --no-ff <branch>",
+                "git -C <repo> worktree remove <worktree>",
+                "git -C <repo> branch -d <branch>",
+                "~/.cache/implement-runs/<run name>",
+                "~/.cache/implement-verify/<safe repo>/<safe basename>",
+            ],
+        )
+
+
+class Copies(unittest.TestCase):
+    """The verifier's scratch copy is deleted once its reply is in the record, and the spike's
+    once folded, by commands each skill pre-approves."""
+
+    def test_step_5_exports_before_only_where_needed_and_cleans_up(self):
+        step = body(SKILL).split("\n## 5. Verify\n", 1)[1].split("\n## ", 1)[0]
+        prepare = "${CLAUDE_PLUGIN_ROOT}/skills/implement/scripts/prepare-verify.sh"
+        self.assertIn(
+            f"`{prepare} <scratch V1> <worktree> <Started at> <the branch's HEAD> --before <Wn>[,<Wn>…]`",
+            step,
+        )
+        clean = f"{prepare} --clean <scratch V1>"
+        self.assertIn(f"`{clean}`", step)
+        self.assertLess(step.index("**Copy its reply**"), step.index(clean))
+        # <scratch V<n>> as the Frame builds it.
+        command = clean.replace("<scratch V1>", "~/.cache/implement-verify/r/s/V1")
+        rules = BASH_RULE.findall(allowed_tools(SKILL))
+        self.assertTrue(any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules)
+
+    def test_spike_step_cleans_up_with_a_pre_approved_command(self):
+        spec_skill = REPO / "skills" / "spec" / "SKILL.md"
+        steps = (REPO / "skills" / "spec" / "spike-step.md").read_text()
+        report = steps.split("## 7e. Report", 1)[1]
+        clean = "${CLAUDE_PLUGIN_ROOT}/skills/spec/scripts/prepare-spike.sh --clean <scratch>"
+        self.assertIn(f"`{clean}`", report)
+        command = clean.replace("<scratch>", "~/.cache/spec-spikes/r/s/S1")
+        rules = BASH_RULE.findall(allowed_tools(spec_skill))
+        self.assertTrue(any(fnmatch.fnmatchcase(command, rule) for rule in rules), rules)
+
+    def test_verifier_marks_a_row_with_no_before_cannot_run_as_a_whole(self):
+        verifier = (REPO / "skills" / "implement" / "verifier.md").read_text()
+        rule_7 = re.search(r"^7\. (.*)$", verifier, re.MULTILINE)[1]
+        self.assertIn("CANNOT-RUN as a whole", rule_7)
+        # The reply's rule agrees: a missing before/W<n>/ isn't judged on the other half.
+        reply_rule = re.search(r"^- \*\*Result\*\*(.*)$", verifier, re.MULTILINE)[1]
+        self.assertRegex(reply_rule, r"`before/W<n>/` is missing, the whole row is CANNOT-RUN")
 
 
 class ExitCodes(unittest.TestCase):

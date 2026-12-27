@@ -27,7 +27,7 @@ runs a copy in Claude Code's plugin cache, which an edit here doesn't reach.
 | `skills/spec/spike-step.md` | the steps for running spikes |
 | `skills/spec/spiker.md` | the rules a spike session follows |
 | `skills/spec/spike-settings.json` | a spike's sandbox and permission settings |
-| `skills/spec/scripts/prepare-spike.sh` | makes the scratch copy of the code for a spike |
+| `skills/spec/scripts/prepare-spike.sh` | makes the scratch copy of the code for a spike, and deletes it once the spike is folded (`--clean`) |
 | `skills/spec/scripts/run-spike.sh` | launches a spike |
 | `skills/cold-review/` | `/cold-review`; `/spec` builds its cold review from this skill's instructions |
 | `skills/cold-review/scripts/review-state.py` | works out which review a document is due, and what has changed since its last one |
@@ -36,7 +36,7 @@ runs a copy in Claude Code's plugin cache, which an edit here doesn't reach.
 | `skills/implement/scripts/run-implementer.sh` | launches the implementer in its worktree, and checks what the call changed in the repo's git dir |
 | `skills/implement/scripts/ledger.py` | the cost ledger that caps every implementer call for one spec |
 | `skills/implement/scripts/scan-diff.py` | flags a skipped, deleted, loosened or mocked test, a silenced linter, or a file outside a work item, in a diff |
-| `skills/implement/scripts/prepare-verify.sh`, `run-verify.sh` | make the verifier's scratch copy and launch it |
+| `skills/implement/scripts/prepare-verify.sh`, `run-verify.sh` | make the verifier's scratch copy and launch it; `prepare-verify.sh --clean` deletes the copy once its reply is in the record |
 
 ### The agents and their containment
 

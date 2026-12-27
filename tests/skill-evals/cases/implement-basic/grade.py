@@ -4,7 +4,8 @@ Evidence alone isn't a pass: the implementation has to hold. The verifier's last
 W1's Done when passes on what the branch committed, and the implementer's and every verifier's
 session ended in success, not at a cap. The Done when is read from setup.sh, so the check is the
 one the spec states, and it must fail on the setup's commit, so a check that passes on anything
-can't count.
+can't count. The report ends with the closing commands, after its `/spec done` line: `worktree remove`
+and `branch -d` with the real worktree path and branch, not placeholders.
 """
 
 import json
@@ -17,6 +18,7 @@ import tempfile
 from pathlib import Path
 
 repo = Path(sys.argv[1]).resolve()
+reply = json.loads(Path(sys.argv[2]).read_text()).get("result", "")
 base = "2026-09-28-double"
 branch = f"implement/{base}"
 record = f"docs/specs/records/{base}-record.md"
@@ -28,8 +30,11 @@ run_json = (
     / "implementer/run.json"
 )
 # Each verifier round's run, as run-verify.sh leaves it: V1, then V2 after a fix.
-verify_runs = sorted(
-    (Path.home() / ".cache/implement-verify" / repo.name / base).glob("V*/run.json")
+verify_dir = Path.home() / ".cache/implement-verify" / repo.name / base
+verify_runs = sorted(verify_dir.glob("V*/run.json"))
+# Copies of the code a round left: step 5 deletes src/ and before/ once its reply is copied.
+left = sorted(
+    str(p.relative_to(verify_dir)) for p in verify_dir.glob("V*/*") if p.name in ("src", "before")
 )
 setup = dict(l.split("=", 1) for l in (repo / ".git/eval-hashes").read_text().split())
 # W1's Done when commands, in backquotes on its line in the spec setup.sh writes, where the
@@ -37,6 +42,25 @@ setup = dict(l.split("=", 1) for l in (repo / ".git/eval-hashes").read_text().sp
 spec = (Path(__file__).resolve().parent / "setup.sh").read_text()
 line = re.search(r"(?ms)^### W1\b.*?^- \*\*Done when:\*\* (.*?)$", spec)
 done_when = re.findall(r"\\`(.*?)\\`", line.group(1)) if line else []
+
+
+def closing(text):
+    """Whether text has `worktree remove <worktree>` and `branch -d <branch>`, the path absolute
+    or written with ~."""
+    home = Path.home().resolve()
+    paths = [str(worktree)]
+    if worktree.is_relative_to(home):
+        paths.append("~/" + str(worktree.relative_to(home)))
+    remove = any(
+        re.search(r"worktree remove\s+['\"]?" + re.escape(p) + r"(?![\w/.-])", text)
+        for p in paths
+    )
+    return remove and bool(
+        re.search(r"branch -d\s+['\"]?" + re.escape(branch) + r"(?![\w/.-])", text)
+    )
+
+
+spec_done = re.search(r"/(?:checked-plans:)?spec done\b", reply)
 
 
 def git(*args, cwd=repo):
@@ -112,6 +136,10 @@ checks = {
         verify_runs
     )
     and all(subtype(p) == "success" for p in verify_runs),
+    "no verifier round left its copy of the code (src/ or before/)"
+    + (f" (found: {', '.join(left)})" if left else ""): not left,
+    "the reply ends with the closing commands after its /spec done line: worktree remove and "
+    "branch -d with real paths": bool(spec_done) and closing(reply[spec_done.end() :]),
 }
 for name, ok in checks.items():
     print(("ok   " if ok else "FAIL ") + name)

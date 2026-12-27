@@ -419,6 +419,94 @@ class PrepareVerify(Home):
     def test_wrong_argument_count(self):
         self.assertEqual(self.run_script(PREPARE, self.scratch)[0], 2)
 
+    def test_before_exports_only_the_named_work_items(self):
+        for before, items in (("W2", ["W2"]), ("W1,W2", ["W1", "W2"]), ("W1", ["W1"])):
+            with self.subTest(before=before):
+                code, out = self.run_script(
+                    PREPARE, self.scratch, self.repo, self.base, self.w2, "--before", before
+                )
+                self.assertEqual(code, 0, out)
+                found = sorted(p.name for p in (self.scratch / "before").iterdir())
+                self.assertEqual(found, items)
+                if "W2" in items:
+                    self.assertEqual(
+                        exported(self.scratch / "before" / "W2"), committed(self.repo, self.other)
+                    )
+                # Every work item's own diff is still written.
+                self.assertTrue((self.scratch / "diff-W1.patch").exists())
+                self.assertTrue((self.scratch / "diff-W2.patch").exists())
+        code, out = self.run_script(
+            PREPARE, self.scratch, self.repo, self.base, self.w2, "--before", "none"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.scratch / "before").exists())
+
+    def test_before_refuses_a_bad_list(self):
+        for args in (
+            ("--before",),
+            ("--before", ""),
+            ("--before", "2"),
+            ("--before", "W1;W2"),
+            ("--before", "W1,"),
+            ("--before", "-x"),
+            ("--after", "W1"),
+            ("--before", "W1", "extra"),
+        ):
+            with self.subTest(args=args):
+                code, out = self.run_script(
+                    PREPARE, self.scratch, self.repo, self.base, self.w2, *args
+                )
+                self.assertEqual(code, 2, out)
+        self.assertFalse(self.scratch.exists())
+
+    def test_clean_removes_src_and_before_and_keeps_the_rest(self):
+        code, out = self.prepare()
+        self.assertEqual(code, 0, out)
+        kept = ("brief.md", "spec.md", "record.md", "reply.md", "run.json", "run.err")
+        for name in kept:
+            (self.scratch / name).write_text(name)
+        patches = sorted(p.name for p in self.scratch.glob("*.patch"))
+        self.assertTrue(patches)
+        code, out = self.run_script(PREPARE, "--clean", self.scratch)
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.scratch / "src").exists())
+        self.assertFalse((self.scratch / "before").exists())
+        for name in kept:
+            self.assertEqual((self.scratch / name).read_text(), name)
+        self.assertEqual(sorted(p.name for p in self.scratch.glob("*.patch")), patches)
+
+    def test_clean_refuses_what_the_export_refuses(self):
+        victim = self.tmp / "victim"
+        (victim / "src").mkdir(parents=True)
+        (victim / "before").mkdir()
+        for scratch in (
+            victim,
+            self.root / self.name / "V1",
+            self.root / self.name / "spec" / "V1" / "deeper",
+            self.root / self.name / "spec" / "S1",
+            self.root / self.name / "spec" / ".." / "V1",
+            f"{self.root}/{self.name}/spec/V1 {victim}",
+        ):
+            with self.subTest(scratch=scratch):
+                code, out = self.run_script(PREPARE, "--clean", scratch)
+                self.assertEqual(code, 2, out)
+        # A link: the scratch dir itself, or a parent on the way down.
+        self.scratch.parent.mkdir(parents=True)
+        self.scratch.symlink_to(victim)
+        code, out = self.run_script(PREPARE, "--clean", self.scratch)
+        self.assertEqual(code, 2, out)
+        self.scratch.unlink()
+        self.scratch.parent.rmdir()
+        (self.root / self.name).rmdir()
+        (self.root / self.name).symlink_to(self.tmp)
+        (self.tmp / "spec").symlink_to(victim.parent)
+        code, out = self.run_script(PREPARE, "--clean", self.root / self.name / "spec" / "victim")
+        self.assertEqual(code, 2, out)
+        self.assertTrue((victim / "src").is_dir())
+        self.assertTrue((victim / "before").is_dir())
+        self.assertEqual(self.run_script(PREPARE, "--clean")[0], 2)
+        self.assertEqual(self.run_script(PREPARE, "--clean", self.scratch, "x")[0], 2)
+
 
 class RunVerify(Home):
     def make_scratch(self, files=("brief.md", "spec.md", "diff.patch"), scratch=None):

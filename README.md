@@ -234,11 +234,31 @@ The six stages match the diagram.
    does the work items in order, each test first and in its own commit, then tidies the code with
    `/simplify` and `/code-review`. A sandboxed checker then re-runs each work item's "Done when"
    test. What they found goes in the spec's record, on the branch. It never pushes or merges.
+   Its sandboxes have no network, so install dependencies into the worktree first: if the repo
+   has a `package.json`, `pyproject.toml` or the like, `/implement` asks before spending anything,
+   and can pause once the worktree is made for you to install them there from your own shell.
+   The checker still can't see them, so checks that need them come back CANNOT-RUN, and only the
+   implementer runs those.
    ([tools spec](docs/specs/2026-09-26-implement-skill-1-tools.md),
    [skill spec](docs/specs/2026-09-26-implement-skill-2-skill.md))
 6. **Close out: `/spec done <spec>`**, given the spec's path in `/implement`'s worktree and run in
    the same session, notes in the record where the implementation left the spec, marks the spec
    done, and points out any research the implementation proved wrong.
+
+### After /implement
+
+`/implement` never merges, pushes or removes anything, so its report ends with the commands for
+you to run, with the real paths filled in, and `/spec done`'s report repeats the last three:
+
+1. Review the branch: `git log` and `git diff` from where it started.
+2. Run `/spec done` on the spec in the worktree, then commit what it changed there.
+3. Merge the branch from your main checkout, your repo's way or with `git merge --no-ff`.
+4. Remove the worktree with `git worktree remove`, then the branch with `git branch -d`.
+5. Optionally, delete the run's files under `~/.cache/implement-runs` and
+   `~/.cache/implement-verify`. Keep the cost ledger, so the spec's cap keeps counting.
+
+If you delete a worktree folder by hand and run `/implement` again, it clears git's note of the old
+folder (`git worktree prune`) and makes the worktree afresh.
 
 ### Smaller changes: `/spec quick`
 

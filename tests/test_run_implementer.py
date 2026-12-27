@@ -429,6 +429,26 @@ class RunImplementer(unittest.TestCase):
                 self.assertFalse((self.run_dir / "reply.md").exists())
                 self.assertFalse(marker.exists())
 
+    CARRY_ON = "run `/implement <spec>` again to carry on"
+    OTHERWISE = "Otherwise, don't run git there until you have"
+
+    def test_exit_4_on_a_git_change_says_how_to_carry_on(self):
+        # The user may have made the change themselves during the run: the message names it,
+        # then says how to carry on once they've checked it, and what to do if they didn't.
+        self.brief()
+        hook = self.repo / ".git" / "hooks" / "pre-push"
+        self.stub_does(
+            f"pathlib.Path({str(hook)!r}).write_text('#!/bin/sh\\n')\n"
+            f"pathlib.Path({str(hook)!r}).chmod(0o755)"
+        )
+        code, out = self.launch(self.worktree, self.run_dir)
+        self.assertEqual(code, 4, out)
+        self.assertIn("hooks/pre-push", out)
+        last = "\n".join(out.rstrip().splitlines()[-2:])
+        self.assertIn(self.CARRY_ON, last, out)
+        self.assertIn(self.OTHERWISE, last, out)
+        self.assertLess(out.index("hooks/pre-push"), out.index(self.CARRY_ON))
+
     def tracking_fixture(self):
         """A brief, a bare remote `origin` pushed to, and the main checkout's branch, whose name
         the fixture's default decides."""
@@ -553,7 +573,9 @@ class RunImplementer(unittest.TestCase):
     def test_a_new_worktree_in_another_shape_exits_4(self):
         def cases():
             new = str(self.home / "code" / "proj-worktrees" / "new")
-            commondir = (self.repo / ".git").resolve() / "worktrees" / "new" / "commondir"
+            commondir = (
+                (self.repo / ".git").resolve() / "worktrees" / "new" / "commondir"
+            )
             inside = str(self.worktree / "inner")
             return (
                 ("commondir elsewhere",
@@ -573,7 +595,9 @@ class RunImplementer(unittest.TestCase):
                 self.stub_does(code)
                 status, out = self.launch(self.worktree, self.run_dir)
                 self.assertEqual(status, 4, out)
-                self.assertIn(f"changed: {(self.repo / '.git').resolve()}/{named}\n", out)
+                self.assertIn(
+                    f"changed: {(self.repo / '.git').resolve()}/{named}\n", out
+                )
                 self.assertFalse((self.run_dir / "reply.md").exists())
                 self.assert_no_copies()
 
@@ -600,6 +624,8 @@ class RunImplementer(unittest.TestCase):
                 code, out = self.launch(self.worktree, self.run_dir)
                 self.assertEqual(code, 4, out)
                 self.assertIn("modules/sub/config sets", out)
+                # A submodule program is no user's own git write: no line says carry on.
+                self.assertNotIn(self.CARRY_ON, out)
 
     def test_a_commit_in_the_main_checkout_is_named_not_refused(self):
         self.brief()
@@ -988,6 +1014,10 @@ class RunImplementer(unittest.TestCase):
         self.assertIn("implement-ledger", out)
         self.assertNotIn("end", [l.get("event") for l in self.ledger_lines()])
         self.assertFalse((self.run_dir / "reply.md").exists())
+        # A ledger written during a call is a write the sandbox should have stopped: no line
+        # tells the user to carry on.
+        self.assertNotIn("again to carry on", out)
+        self.assertNotIn("Otherwise, don't run git there", out)
 
     def test_verifier_lines_dont_change_the_budget(self):
         self.brief()

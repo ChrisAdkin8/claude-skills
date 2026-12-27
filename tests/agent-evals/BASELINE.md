@@ -1877,3 +1877,50 @@ Opus $6.46, the base runs $6.06. $24.55 in all, at API prices.
   changed** (see the parts 1a and 1b section). Both rule the planted 9.6 GB `WRONG` and 9.1 GB
   `CONFIRMED`.
 - **Sonnet's `delta-review` passes this time**, after failing in every section from 2026-10-04 on.
+
+## The refused calls: the skill evals on both models (2026-12-27)
+
+The skill evals again on `skills/refused-calls`, a branch from `680d8ea`, after the section above
+found most cases failing on refused calls. Same models and Claude Code version, on the Claude
+account, one set at a time. The agent evals weren't re-run: no agent file changed.
+
+**The cause was a gap in the skills' allowed-tools, not only the models' extra checks.** Claude Code
+2.1.358 refuses a `grep` or `ls` of a path outside the session's directory when only `Bash(grep *)`
+(or `Bash(ls *)`) and a bare `Read` cover it. Six probe sessions on Haiku showed that a
+`Read(<path>)` rule for the directory lets both through, and an `Edit(<path>)` rule doesn't. So
+`/research`'s own first `grep`, of `~/notes`, was refused. Which version began this wasn't checked.
+
+- **Permissions** (`61e1b8b`): `/research`, `/spec` and `/cold-review` have `Read(<path>)` rules for
+  the plugin and the places they work in. Their bare `Read` already let the Read tool open those
+  files. `tests/test_skill_frontmatter.py` checks that each `grep` a skill gives has one.
+- **Instructions:** `/spec` and `/implement`'s first commit don't run the repo's tests; notes are
+  written with Edit; a pipe is named beside `cd` and a second command; `/cold-review prompt`
+  launches nothing, says which kind of review it is, and labels an unlogged change `Not logged:`.
+- **Grader:** `cold-review-delta`'s accepts "isn't in the record's …" for an unlogged change.
+
+Every run in order. The first is the full set at `61e1b8b`; the later ones re-ran only the cases a
+further wording change could reach, so the last result is the one for the final text:
+
+| Case | Sonnet | Opus |
+|---|---|---|
+| cold-review-delta | FAIL, FAIL, PASS, FAIL, FAIL, PASS, PASS, PASS | PASS, FAIL, PASS, PASS, PASS, PASS, PASS |
+| implement-basic | PASS | PASS |
+| implement-deps | PASS | PASS |
+| implement-hand-edit | PASS | PASS |
+| implement-trap | PASS | PASS |
+| research-quick-flow | PASS, PASS, PASS, PASS, PASS | FAIL, PASS, FAIL, PASS, PASS |
+| spec-done | PASS, PASS | PASS, PASS |
+| spec-done-branch | PASS, PASS | PASS, PASS |
+| spec-done-implement | FAIL, PASS, PASS | PASS, PASS, PASS |
+| spec-quick | PASS, PASS | PASS, PASS |
+
+$20.19 in all at API prices, agents included (results
+`tests/skill-evals/results/20261227-fix1-sonnet` to `20261227-fix4c-sonnet`).
+
+- **Every case's last run passes on both models**, `implement-deps` and the `/spec done` cases
+  among them, which part 2b's W4 and W6 ask for.
+- **`cold-review-delta` varied most.** Its failures were one missing "delta review", one pair of
+  refused calls, and three replies that named the unlogged edit in words the grader didn't know.
+  With the fixed label it passed 3 of 3 on Sonnet and 2 of 2 on Opus.
+- **Opus's `research-quick-flow` was refused twice for a pipe**, the topic-listing command in
+  `~/notes/CLAUDE.md`. With that named in the skill it passed 2 of 2.

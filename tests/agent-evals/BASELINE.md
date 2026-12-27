@@ -1925,24 +1925,29 @@ $20.19 in all at API prices, agents included (results
 - **Opus's `research-quick-flow` was refused twice for a pipe**, the topic-listing command in
   `~/notes/CLAUDE.md`. With that named in the skill it passed 2 of 2.
 
-## The `/research` review fixes: the new and changed research cases (2026-12-27)
+## The `/research` review fixes: every research case (2026-12-27)
 
-The five cases that are new or changed on `research/review-fixes`, on `claude-sonnet-5-6` and
-`claude-opus-5-6`: `wrong-figure` (its source now pinned to a commit), `buried-claim`,
-`research-full`, `research-finish` and `research-quick-flow` (its grader now wants an Evidence
+Every case that runs `/research` or its agents, on `research/review-fixes`, on `claude-sonnet-5-6` and
+`claude-opus-5-6`. New: `buried-claim`, `research-full` and `research-finish`. Changed: `wrong-figure`
+(its source now pinned to a commit) and `research-quick-flow` (its grader now wants an Evidence
 column). The first Sonnet runs were at `19a0b35`, the next at `0945747`, which changes no skill or
-agent file, and the last Sonnet skill run and both Opus sets at `7cccb71`.
+agent file, and the last Sonnet skill run and the first Opus sets at `7cccb71`. `absence-claim`,
+`research-ideas` and `research-quick` ran last, at `7cccb71` or `c3f3038`, which changes no skill or
+agent file either.
 
-**Not run here:** `research-ideas`, `research-quick` and `absence-claim`, whose agents' instructions
-changed too, and the cases for the other skills, which this branch doesn't touch.
+**Not run here:** the cases for the other skills, which this branch doesn't touch.
 
-Agent evals (results `20261227-224200`, `20261227-225838` and `20261227-231208`):
+Agent evals (results `20261227-224200`, `20261227-225838`, `20261227-231208`, `20261227-232036` and
+`20261227-232618`):
 
 | Case | Sonnet | Sonnet again | Opus |
 |---|---|---|---|
 | wrong-figure | PASS (4, $0.10) | PASS (6, $0.07) | PASS (5, $0.19) |
 | buried-claim | PASS (6, $0.12) | PASS (7, $0.10) | PASS (6, $0.28) |
 | research-full | PASS (34, $0.58) | PASS (36, $0.50) | PASS (40, $1.23) |
+| absence-claim | PASS (13, $0.24) | not run | PASS (20, $0.51) |
+| research-ideas | PASS (68, $1.33) | not run | PASS (74, $2.45) |
+| research-quick | PASS (17, $0.13) | not run | PASS (12, $0.23) |
 
 Skill evals (the skill session's cost, then its agents'; results `20261227-224437`,
 `20261227-230058`, `20261227-230451`, `20261227-231002` and `20261227-231505`):
@@ -1952,7 +1957,7 @@ Skill evals (the skill session's cost, then its agents'; results `20261227-22443
 | research-finish | PASS (22, $0.28); $0.12 | PASS (22, $0.29); $0.15 | FAIL (24, $0.29); $0.12 | PASS (24, $0.28); $0.14 | PASS (27, $0.55); $0.28 |
 | research-quick-flow | PASS (21, $0.28); $0.34 | PASS (22, $0.27); $0.22 | FAIL (24, $0.28); $0.24 | PASS (21, $0.28); $0.27 | PASS (22, $0.52); $0.53 |
 
-$8.89 in all at API prices, agents included.
+$13.77 in all at API prices, agents included.
 
 - **`wrong-figure` passes on both models**, for the first time since Ollama's tags page changed in
   October.

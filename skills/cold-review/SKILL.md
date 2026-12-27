@@ -91,7 +91,7 @@ An **implementation spec** gets these lines added to "How to go about it", after
 
 ## 3. Gather pointers
 
-Collect only pointers, with Glob and grep, one command per Bash call here and in every step (a shell variable, a `cd` or a second command in the call isn't pre-approved, so it asks the user):
+Collect only pointers, with Glob and grep, one command per Bash call here and in every step (a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user):
 
 - the repo root and the commit it's read at; for a spec, also the repo its `path:line` citations
   point into, if different;
@@ -140,7 +140,7 @@ Reply with only a table, correctness rows first, then requirement, then neither:
 Then one line each: `Counts: N findings - C correctness, R requirement, K neither`; `Neither: <row numbers, or none>`; `Cold read: yes`, or `Cold read: no - <first place you had to stop>`; `Needs a run: <row numbers reading couldn't settle, or none>`.
 ````
 
-In `prompt` mode, give the user the filled-in prompt in a fenced block, to run in a session with
+In `prompt` mode, say in one line whether it's a full review or a delta review, and give the user the filled-in prompt in a fenced block, to run in a session with
 no history of this one, ask them to paste the reply back here, and stop.
 
 Otherwise run the `cold-reviewer` agent: read `${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.md` and follow it, with

@@ -1,6 +1,6 @@
 # /spec step 8: Done
 
-`${CLAUDE_PLUGIN_ROOT}/skills/spec/SKILL.md` loads this file for `/spec done <spec>`. It runs under that skill's `allowed-tools`.
+`${CLAUDE_PLUGIN_ROOT}/skills/spec/SKILL.md` loads this file for `/spec done <spec>`. It runs under that skill's `allowed-tools` and its rules for Bash calls: every git read of another directory, `status` included, goes through `git-read.py`.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is the plugin's root, the directory that holds its `skills/` and `hooks/`. Claude Code expands it in `SKILL.md` but not in a file you read, so in a Bash call write the absolute path, never the variable.
 

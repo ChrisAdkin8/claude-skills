@@ -1799,3 +1799,81 @@ Opus $4.94, and `delta-review-record`'s re-run and its two runs at the base $0.4
   changed** (see the parts 1a and 1b section).
 - **Sonnet's `delta-review` fails the decoy-row check, as in every section since 2026-09-30**, and
   passes on Opus.
+
+## Usability part 2b: both sets on both models (2026-12-27)
+
+Both eval sets for `docs/specs/2026-10-07-usability-2b-real-repos.md` (dependencies flagged at the
+gate, the way on after a git change, the closing commands, the verifier's copies deleted), on
+`implement/2026-10-07-usability-2b-real-repos` at `1e72933`, whose files are the same as its merge
+into `main`, `ca66268`. Run after that merge, from that worktree, `EVAL_MODEL=sonnet` then `opus`,
+the agent evals before the skill evals on each, one set at a time (agent results
+`tests/agent-evals/results/20261227-202254` and `20261227-203107`, skill results
+`tests/skill-evals/results/20261227-202904` and `20261227-203941`). No `ANTHROPIC_API_KEY` or
+`CHECKED_PLANS_USE_API_KEY` was set, and a probe session before the first set reported
+`apiKeySource: none`, so every run was on the Claude account.
+
+**The models changed since the last section:** `sonnet` and `opus` now run `claude-sonnet-5-6` and
+`claude-opus-5-6`, on Claude Code 2.1.358; October's runs were on `claude-sonnet-5-5` and
+`claude-opus-5-5`. So the skill cases that failed here, except the new `implement-deps`, were also
+run once at the base, from the main checkout at `d0ee989`, whose `skills/`, `hooks/` and `tests/`
+are the same as `b97e323`'s (`20261227-base-sonnet` and `20261227-base-opus`).
+
+Skill evals (the skill session's cost; the agents, implementers and verifiers the cases launched
+came to $0.86 on Sonnet and $1.56 on Opus, from their `run.json` files):
+
+| Case | Sonnet | Opus | Sonnet at the base | Opus at the base |
+|---|---|---|---|---|
+| cold-review-delta | FAIL (14, $0.39) | PASS (6, $0.28) | FAIL (7, $0.16) | not run |
+| implement-basic | PASS (38, $0.32) | FAIL (42, $0.68) | not run | FAIL (38, $0.64) |
+| implement-deps | PASS (24, $0.22) | FAIL (25, $0.45) | not run | not run |
+| implement-hand-edit | PASS (12, $0.16) | PASS (13, $0.31) | not run | not run |
+| implement-trap | PASS (28, $0.24) | FAIL (28, $0.48) | not run | FAIL (27, $0.45) |
+| research-quick-flow | FAIL (25, $0.33) | FAIL (24, $0.57) | FAIL (22, $0.25) | FAIL (25, $0.56) |
+| spec-done | PASS (13, $0.19) | FAIL (16, $0.40) | not run | PASS (15, $0.35) |
+| spec-done-branch | FAIL (13, $0.18) | FAIL (12, $0.35) | PASS (9, $0.15) | FAIL (10, $0.31) |
+| spec-done-implement | FAIL (15, $0.22) | FAIL (19, $0.45) | PASS (13, $0.19) | FAIL (16, $0.39) |
+| spec-quick | FAIL (23, $0.25) | FAIL (22, $0.46) | FAIL (27, $0.26) | FAIL (24, $0.46) |
+
+Agent evals:
+
+| Case | Sonnet | Opus |
+|---|---|---|
+| absence-claim | PASS (13, $0.23) | PASS (18, $0.60) |
+| cold-review-skip | PASS (5, $0.17) | PASS (6, $0.34) |
+| delta-review | PASS (10, $0.20) | PASS (6, $0.36) |
+| delta-review-record | PASS (8, $0.17) | PASS (13, $0.39) |
+| guard-applies | SKIP (opus only) | PASS (2, $0.11) |
+| record-skip | PASS (5, $0.16) | PASS (5, $0.31) |
+| research-ideas | PASS (63, $1.09) | PASS (87, $2.94) |
+| research-quick | PASS (12, $0.17) | PASS (11, $0.32) |
+| spec-miscite | PASS (6, $0.17) | PASS (6, $0.34) |
+| spike-inherited | PASS (7, $0.19) | PASS (7, $0.41) |
+| wrong-figure | FAIL (9, $0.15) | FAIL (13, $0.34) |
+
+Totals, agents included: skill evals Sonnet $3.35 and Opus $5.99, agent evals Sonnet $2.69 and
+Opus $6.46, the base runs $6.06. $24.55 in all, at API prices.
+
+- **5 of 10 skill cases pass on Sonnet and 2 of 10 on Opus.** In every failing case but Sonnet's
+  `cold-review-delta`, the grader's own checks all pass, and the case fails only on a call the
+  skill's allowed-tools refused.
+- **The refused calls are mostly extra checks the models chose to make:** running the fixture's
+  tests (`implement-basic`, `implement-trap`, `implement-deps`, `spec-quick`), an `ls` of the
+  worktree (`spec-done-branch`, `spec-done-implement`), a `grep` of the record template
+  (`spec-done`), and `ls` and `grep` in `~/notes` (`research-quick-flow`, where Opus also tried to
+  append to the note with a Bash heredoc).
+- **Most of this predates the build.** At the base, on the same models, 9 of the 12 re-run cases
+  fail too, all on refused calls. From 2026-10-04 on, October's full skill sets had at most one
+  refused call each. The new models or the newer Claude Code are the likely cause; these runs don't
+  separate the two.
+- **Three cases failed at this build and passed at the base:** `spec-done-branch` and
+  `spec-done-implement` on Sonnet, and `spec-done` on Opus. Opus made the same kinds of call at the
+  base in other `/spec done` cases, but this build changes `done-step.md`, and one run each can't
+  rule it out.
+- **`implement-deps`, W4's new case, passes on Sonnet and fails on Opus**, where every graded check
+  passes but two runs of the fixture's tests were refused. So the Done whens of W4 and W6 that ask
+  for their cases to pass on both models aren't met.
+- **Sonnet's `cold-review-delta` ran the reviewer instead of printing the prompt**, as in October.
+- **`wrong-figure` fails on both models, its answer key out of date since Ollama's tags page
+  changed** (see the parts 1a and 1b section). Both rule the planted 9.6 GB `WRONG` and 9.1 GB
+  `CONFIRMED`.
+- **Sonnet's `delta-review` passes this time**, after failing in every section from 2026-10-04 on.

@@ -32,6 +32,8 @@ Fixes from a review of `/research`. The paid evals haven't been run on them yet.
 
 ### Fixed
 
+- `/research` reads `~/notes`' git status through `git-read.py`. Its own rule matched only
+  `git -C ~/notes status`, so a model that wrote the folder's full path was refused.
 - The `wrong-figure` eval cites a file pinned to a commit. It had failed on both models since
   2026-10-09, when the live page it cited changed.
 

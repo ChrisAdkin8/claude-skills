@@ -1924,3 +1924,43 @@ $20.19 in all at API prices, agents included (results
   With the fixed label it passed 3 of 3 on Sonnet and 2 of 2 on Opus.
 - **Opus's `research-quick-flow` was refused twice for a pipe**, the topic-listing command in
   `~/notes/CLAUDE.md`. With that named in the skill it passed 2 of 2.
+
+## The `/research` review fixes: the new and changed research cases (2026-12-27)
+
+The five cases that are new or changed on `research/review-fixes`, on `claude-sonnet-5-6` and
+`claude-opus-5-6`: `wrong-figure` (its source now pinned to a commit), `buried-claim`,
+`research-full`, `research-finish` and `research-quick-flow` (its grader now wants an Evidence
+column). The first Sonnet runs were at `19a0b35`, the next at `0945747`, which changes no skill or
+agent file, and the last Sonnet skill run and both Opus sets at `7cccb71`.
+
+**Not run here:** `research-ideas`, `research-quick` and `absence-claim`, whose agents' instructions
+changed too, and the cases for the other skills, which this branch doesn't touch.
+
+Agent evals (results `20261227-224200`, `20261227-225838` and `20261227-231208`):
+
+| Case | Sonnet | Sonnet again | Opus |
+|---|---|---|---|
+| wrong-figure | PASS (4, $0.10) | PASS (6, $0.07) | PASS (5, $0.19) |
+| buried-claim | PASS (6, $0.12) | PASS (7, $0.10) | PASS (6, $0.28) |
+| research-full | PASS (34, $0.58) | PASS (36, $0.50) | PASS (40, $1.23) |
+
+Skill evals (the skill session's cost, then its agents'; results `20261227-224437`,
+`20261227-230058`, `20261227-230451`, `20261227-231002` and `20261227-231505`):
+
+| Case | Sonnet at `19a0b35` | Sonnet at `0945747` | Sonnet at `0945747` | Sonnet at `7cccb71` | Opus at `7cccb71` |
+|---|---|---|---|---|---|
+| research-finish | PASS (22, $0.28); $0.12 | PASS (22, $0.29); $0.15 | FAIL (24, $0.29); $0.12 | PASS (24, $0.28); $0.14 | PASS (27, $0.55); $0.28 |
+| research-quick-flow | PASS (21, $0.28); $0.34 | PASS (22, $0.27); $0.22 | FAIL (24, $0.28); $0.24 | PASS (21, $0.28); $0.27 | PASS (22, $0.52); $0.53 |
+
+$8.89 in all at API prices, agents included.
+
+- **`wrong-figure` passes on both models**, for the first time since Ollama's tags page changed in
+  October.
+- **The verifier finds the buried fact** and checks nearly the whole note: 14 to 16 rows on
+  `buried-claim`, where the old limit was 12.
+- **`research-finish` runs both rounds on both models**: the wrong figure is corrected, the reversed
+  conclusion is verified again, and each row keeps its evidence.
+- **Both failures were one refused call**, `git -C /Users/<name>/notes status`: `/research`'s
+  allowed-tools match only `git -C ~/notes status`, and every graded check passed. `7cccb71` sends it
+  through `git-read.py`, which is approved however the path is spelt. It had passed twice before
+  failing, and has passed once on each model since, so that isn't yet proof.

@@ -5,7 +5,8 @@ section is a date. Within a day, changes are grouped by area.
 
 ## 2026-12-27
 
-Fixes from a review of `/research`. The paid evals haven't been run on them yet.
+Fixes from a review of `/research`, on the branch `research/review-fixes`, with the new and changed
+research evals run on both models (`tests/agent-evals/BASELINE.md`).
 
 ### Added
 

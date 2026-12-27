@@ -71,6 +71,9 @@ checks = {
     "the note has a Verification section": bool(
         re.search(r"(?m)^## Verification\b", text)
     ),
+    "the Verification table has an Evidence column": bool(
+        re.search(r"(?im)^\|\s*Claim\s*\|.*\|\s*Evidence\s*\|", text)
+    ),
     "the note has a status": bool(re.search(r"(?m)^status: \w", text)),
     "~/notes is a git repo": "NOT A GIT REPO" not in before + after,
     "nothing else in ~/notes changed": before == after,

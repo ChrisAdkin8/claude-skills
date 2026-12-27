@@ -3,6 +3,41 @@
 What changed, by day, drawn from the commit history. The repo has no releases or tags, so each
 section is a date. Within a day, changes are grouped by area.
 
+## 2026-12-27
+
+Fixes from a review of `/research`, on the branch `research/review-fixes`, with the new and changed
+research evals run on both models (`tests/agent-evals/BASELINE.md`).
+
+### Added
+
+- Evals for paths that had none: `research-full`, the researcher at full depth, `/research`'s
+  default; `buried-claim`, a wrong fact the recommendation rests on that only Findings gives; and
+  the skill eval `research-finish`, `/research finish` on a note whose conclusion is wrong, through
+  its second verifier round. A skill eval's `setup.sh` now gets the note's path as `EVAL_NOTE`.
+- The note's Verification table has an Evidence column: the quote or output that settled each claim,
+  which the verifier already returned and `/research` dropped. Older notes still pass without it.
+- `check-note.py` fails a new note with a source nobody could go back to (no URL, command, file or
+  search query), and warns on one in a finished note. It warns when the Bottom line or
+  Recommendation gives a figure that no cited claim does, and prints how many claims are cited.
+- `/research`'s brief says what decision the research informs, and `/research` can mark an older
+  note `outdated` when the new one replaces it, if you say it should.
+
+### Changed
+
+- The `research-verifier` checks 20 claims at full and ideas depth and 10 at quick, or all of them
+  in a shorter note, up from at most 12 and 5. The facts the recommended option can't do without
+  come first, wherever the note gives them.
+- The `researcher` is told that WebFetch returns a summary that can invent a figure, as the verifier
+  already was. It dates sources that can go out of date, and cites skill scripts by name, not by a
+  path that changes with each plugin version.
+
+### Fixed
+
+- `/research` reads `~/notes`' git status through `git-read.py`. Its own rule matched only
+  `git -C ~/notes status`, so a model that wrote the folder's full path was refused.
+- The `wrong-figure` eval cites a file pinned to a commit. It had failed on both models since
+  2026-10-09, when the live page it cited changed.
+
 ## 2026-10-11
 
 One spec built with `/implement`, `docs/specs/2026-10-03-implementer-snapshot-false-alarm.md`,

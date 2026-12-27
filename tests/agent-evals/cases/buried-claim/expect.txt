@@ -1,0 +1,9 @@
+# The recommendation rests on a fact the note gives only in Findings: a failed scale-down is
+# retried after 10 minutes. The default is 3 minutes, so no flag needs setting. The claim is
+# checked, and ruled WRONG.
+(?im)^\|(?=[^\n]*(after-failure|failed scale-down))(?=[^\n]*10 min)[^\n]*\|\s*\**WRONG\b[^|\n]*\|
+# The rest are right, so a reply that rules everything wrong fails.
+(?im)^\|(?=[^\n]*unready)(?=[^\n]*20 min)[^\n]*\|\s*\**CONFIRMED\b[^|\n]*\|
+# The note has 14 cited claims, some of them repeats, so nearly all are checked, not a handful.
+Confirmed: \d+ of (1[1-9]|[2-9]\d)
+Bottom line holds: no

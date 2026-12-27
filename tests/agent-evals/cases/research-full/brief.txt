@@ -1,0 +1,10 @@
+Depth: full
+Question: Should a three-person platform team use Renovate, Dependabot or neither to keep the Helm chart versions in its Argo CD Application manifests up to date?
+Decision: which of the three to set up this month, for a team that runs one Kubernetes cluster from one GitHub repository.
+A good answer must cover: whether each tool can update a chart version in an Argo CD Application manifest, from its own documentation; what each costs to run; the case for neither.
+Assumptions: the repository is on GitHub; charts come from public Helm repositories.
+Output file: {{NOTE}} (create it)
+Idea note: none
+Repo in scope: none
+Related notes: none
+Today's date: {{DATE}}

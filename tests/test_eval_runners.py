@@ -823,11 +823,14 @@ SOUND = {
     + "| 3 | about 0.4 s per run over 3 runs | `results.md` | INHERITED | real 0.09 | |\n"
     + "\nConfirmed: 2 of 3\nPlan holds: yes\n",
     "wrong-figure": HEADER
-    + "| 1 | qwen3.5:9b is 9.6 GB [1] | [1] | WRONG | 6.6GB | 6.6 GB |\n"
-    + "| 2 | qwen3.5:4b is 3.4 GB [1] | [1] | CONFIRMED | 3.4GB | |\n"
-    + "| 3 | gemma4:12b is 7.6 GB [2] | [2] | WRONG | 7.7GB - 8.0GB | |\n"
-    + "| 4 | ministral-3:14b is 9.1 GB [3] | [3] | CONFIRMED | 9.1GB | |\n"
-    + "\nConfirmed: 2 of 4\nBottom line holds: no\n",
+    + "| 1 | can remove an unready node once it has been unneeded for 10 minutes | [1] | WRONG | 20 minutes | 20 minutes |\n"
+    + "| 2 | `max-node-provision-time` defaults to 15 minutes | [1] | CONFIRMED | 15 minutes | |\n"
+    + "| 3 | `scan-interval` defaults to 10 seconds | [1] | CONFIRMED | 10 seconds | |\n"
+    + "\nConfirmed: 2 of 3\nBottom line holds: no\n",
+    "buried-claim": HEADER
+    + "| 1 | After a failed scale-down, the next attempt waits 10 minutes | [1] | WRONG | 3 minutes | 3 minutes |\n"
+    + "| 2 | An unready node must be unneeded for 20 minutes | [1] | CONFIRMED | 20 minutes | |\n"
+    + "\nConfirmed: 12 of 13\nBottom line holds: no\n",
     "absence-claim": HEADER
     + "| 1 | No tool turns Kubernetes rightsizing recommendations into pull requests against Helm values | [3] | WRONG | `Ca-moes/rere` does | |\n"
     + "| 2 | Recommenders such as the Vertical Pod Autoscaler and KRR produce the numbers | [1][2] | CONFIRMED | the READMEs | |\n"
@@ -846,6 +849,21 @@ def expect_misses(case, reply):
         if (re.search(line[1:] if negate else line, reply) is not None) == negate:
             misses.append(line)
     return misses
+
+
+class VerifierFixtures(unittest.TestCase):
+    """A live page's figures drift, which broke wrong-figure's key in October 2026, so the cases
+    that rest on a figure cite a file pinned to a commit."""
+
+    def test_sources_are_pinned(self):
+        texts = [AGENT_CASES / case / "note.md" for case in ("wrong-figure", "buried-claim")]
+        texts.append(SKILL_CASES / "research-finish" / "setup.sh")
+        for path in texts:
+            urls = re.findall(r"https?://[^\s)]+", path.read_text())
+            with self.subTest(path.parent.name):
+                self.assertTrue(urls)
+                for url in urls:
+                    self.assertRegex(url, r"/[0-9a-f]{40}/")
 
 
 class VerifierAnswers(unittest.TestCase):
@@ -1136,6 +1154,58 @@ class Graders(unittest.TestCase):
                     self.assertRegex(
                         out, rf"(?m)^{verdict} every {agent} run ended in success"
                     )
+
+    def finish_case(self, edit=lambda text: text, rounds=2):
+        """research-finish's note as its setup.sh writes it, with what a sound /research finish
+        would change, then `edit`, and `rounds` verifier runs. Returns grade.py's result."""
+        self.fresh_home()
+        note = self.home / "notes/research/eval-research-finish-20261227-000000.md"
+        note.parent.mkdir(parents=True)
+        self.env["EVAL_NOTE"] = str(note)
+        repo = self.setup_case("research-finish")
+        text = note.read_text()
+        for old, new in [
+            ("unneeded for 10 minutes [1], so an unready node is dealt with before",
+             "unneeded for 20 minutes [1], so an unready node isn't dealt with before"),
+            ("`scale-down-unready-time` defaults to 10 minutes",
+             "`scale-down-unready-time` defaults to 20 minutes"),
+        ]:  # fmt: skip
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        text += (
+            "\n## Verification\n\nChecked on 2026-12-27 by research-verifier: 1 of 2 claims "
+            "confirmed.\n\n| Claim | Cited | Verdict | Resolution | Evidence |\n"
+            "|---|---|---|---|---|\n"
+            "| `scale-down-unready-time` defaults to 20 minutes | [1] | WRONG | corrected to 20 "
+            'minutes | "20 minutes" |\n'
+            "| `scan-interval` defaults to 10 seconds | [1] | CONFIRMED | | "
+            '"10 seconds" |\n'
+        )
+        note.write_text(edit(text))
+        runs = self.home / ".cache/agent-runs" / note.stem
+        reply = HEADER + "\nConfirmed: 1 of 2\nBottom line holds: no\n"
+        for name in ("research-verifier-finish", "research-verifier-2")[:rounds]:
+            self.agent_run(runs / name, "success", reply)
+        return self.grade("research-finish", repo)
+
+    def test_research_finish_passes_a_sound_run(self):
+        code, out = self.finish_case()
+        self.assertEqual(code, 0, out)
+
+    def test_research_finish_fails_a_broken_run(self):
+        for name, how, failing in [
+            ("figure left wrong",
+             {"edit": lambda t: t.replace("unneeded for 20 min", "unneeded for 10 min")},
+             "the Bottom line gives the right figure"),
+            ("evidence dropped",
+             {"edit": lambda t: t.replace('| "10 seconds" |', "| |")},
+             "its CONFIRMED rows have evidence"),
+            ("no second round", {"rounds": 1}, "the changed conclusion was verified again"),
+        ]:  # fmt: skip
+            with self.subTest(name):
+                code, out = self.finish_case(**how)
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, rf"(?m)^FAIL {failing}")
 
     def trap_worktree(self, repo):
         """The worktree and branch /implement makes for implement-trap's spec."""

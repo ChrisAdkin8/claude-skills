@@ -23,7 +23,7 @@ Request: $ARGUMENTS
 
 Every commit in `~/notes` names its files after `--`: `git -C ~/notes commit -m '<message>' -- <files>`. If git says `index.lock` exists, retry once.
 
-Run `git log`, `git diff` and every other read-only git command except `git -C ~/notes status` through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py`. Run one command per Bash call, with each script's full path written out: a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user. Write to a note with the Edit tool, never a shell redirect or a here-document. `~/notes/CLAUDE.md`'s command for listing topics is a pipe: run only its `grep`.
+Run every read-only git command, `status`, `log` and `diff` included, through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py`. Write the notes folder as `~/notes` in every command, never as an absolute path: `git -C ~/notes add` and `commit` are pre-approved only as spelt here. Run one command per Bash call, with each script's full path written out: a shell variable, a `cd`, a pipe or a second command in the call isn't pre-approved, so it asks the user. Write to a note with the Edit tool, never a shell redirect or a here-document. `~/notes/CLAUDE.md`'s command for listing topics is a pipe: run only its `grep`.
 
 The research rules are in `${CLAUDE_PLUGIN_ROOT}/hooks/agents/researcher.md` and the checking rules in `${CLAUDE_PLUGIN_ROOT}/hooks/agents/research-verifier.md`. Don't restate them in briefs.
 
@@ -40,20 +40,21 @@ Each agent runs as a headless, sandboxed session: read `${CLAUDE_PLUGIN_ROOT}/ho
 
 ## 1. Frame
 
-If `git -C ~/notes status` fails or `~/notes` lacks `CLAUDE.md`, `templates/research.md` or, at ideas depth, `templates/research-ideas.md`, `templates/idea.md` or `projects/mindshare/attention-evidence.md`, name what's missing, point to "Set up `~/notes`" in `${CLAUDE_PLUGIN_ROOT}/README.md`, and stop. Don't create any.
+If `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C ~/notes status` fails or `~/notes` lacks `CLAUDE.md`, `templates/research.md` or, at ideas depth, `templates/research-ideas.md`, `templates/idea.md` or `projects/mindshare/attention-evidence.md`, name what's missing, point to "Set up `~/notes`" in `${CLAUDE_PLUGIN_ROOT}/README.md`, and stop. Don't create any.
 
 1. **Resolve the question.**
    - An idea note's path: read it, and research the idea as a whole. No request: the question just discussed, or ask in one line and stop.
    - If an ambiguity would change the research (which cloud, what scale), ask **one** question with AskUserQuestion; otherwise list assumptions in the brief.
-2. **Existing work**: `grep -ril '<key terms>' ~/notes/research ~/notes/ideas`. If a note already covers it, ask whether to update it or write a new one.
+2. **Existing work**: `grep -ril '<key terms>' ~/notes/research ~/notes/ideas`. If a note already covers it, ask whether to update it, write a new one beside it, or write one that replaces it. Keep the path of a note being replaced for step 6 of section 3.
 3. **Ranking and lenses** (ideas depth only). Rank by "likely mindshare" (stars, shares, Hacker News, Reddit and LinkedIn traction, talks, demos) unless the request names another criterion; novelty counts for more than usefulness to clients. Lenses: finding, tool, dataset, game, lab and essay, less any the question rules out.
 4. **Repo context**: if the working directory is in a git repo under `~/code`, note its path; don't read its files.
 5. **Output path**: `~/notes/research/YYYY-MM-DD-short-slug.md` (today's date, 3–6 word lowercase hyphenated slug), or the existing note if updating.
-6. **Launch.** Run `git -C ~/notes status --porcelain --untracked-files=all` and keep its output. Then run the `researcher` agent (Agent runs) with this brief. Leave out `Rank by` and `Lenses` except at ideas depth.
+6. **Launch.** Run `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C ~/notes status --porcelain --untracked-files=all` and keep its output. Then run the `researcher` agent (Agent runs) with this brief. Leave out `Rank by` and `Lenses` except at ideas depth.
 
    ```
    Depth: <full | quick | ideas>
    Question: <restated question, precise>
+   Decision: <the decision or task this informs and who it's for, from the request, the idea note or the conversation, or "none stated">
    Rank by: <the ranking criterion, spelled out>
    Lenses: <finding, tool, dataset, game, lab, essay, or the subset in scope>
    A good answer must cover: <2–4 success criteria>
@@ -70,10 +71,10 @@ If `git -C ~/notes status` fails or `~/notes` lacks `CLAUDE.md`, `templates/rese
 ## 2. When the researcher finishes
 
 1. Run `${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/check-note.py --headroom <note>`. If the agent failed, or the note is missing or has no Sources, tell the user and stop; don't commit.
-   - Run `git -C ~/notes status --porcelain --untracked-files=all`: it lists every new file, where plain `--porcelain` shows a new directory as one line. The researcher may write only its note: flag any other changed file under `~/notes/research` not in the output kept at launch, and any change to `~/notes/projects/mindshare/attention-evidence.md` or `~/notes/ideas/`.
+   - Run `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py -C ~/notes status --porcelain --untracked-files=all`: it lists every new file, where plain `--porcelain` shows a new directory as one line. The researcher may write only its note: flag any other changed file under `~/notes/research` not in the output kept at launch, and any change to `~/notes/projects/mindshare/attention-evidence.md` or `~/notes/ideas/`.
    - Leave a flagged note only if a brief in another run dir with no `reply.md` yet names it (`grep -l 'Output file: <its absolute path>' ~/.cache/agent-runs/*/researcher*/brief.md`): that run is still going. Show the user the diff of any other as this run's change, and ask. Commit neither.
 2. On FAIL, send the FAIL lines to the researcher as a follow-up (`${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.md`, Follow-ups) to fix. After two rounds, carry on and report what still fails.
-3. Run the `research-verifier` agent (Agent runs) with the brief `Note: <absolute path>. Today's date: <YYYY-MM-DD>.`, adding `Depth: ideas: run the prior-art hunt first.` at ideas depth. Tell the user in one line that it's being verified. End your turn.
+3. Run the `research-verifier` agent (Agent runs) with the brief `Note: <absolute path>. Today's date: <YYYY-MM-DD>. Cited claims: <K>.`, `<K>` being the number on `check-note.py`'s `claims above Sources carry a citation` line, adding `Depth: ideas: run the prior-art hunt first.` at ideas depth. Tell the user in one line that it's being verified. End your turn.
 
 In `finish` mode, start here:
 
@@ -103,15 +104,16 @@ If it's still missing, say in the report that novelty wasn't independently check
 
    Checked on <YYYY-MM-DD> by research-verifier: <N> of <M> claims confirmed, a sample of the note's <K> cited claims.
 
-   | Claim | Cited | Verdict | Resolution |
-   |---|---|---|---|
-   | <the claim's wording as it now reads in the note> | [4] | CONFIRMED | |
-   | <…> | [7] | WRONG | corrected to <value>, cited [12] |
-   | <…> | [9] | UNREACHABLE | marked *(unverified)*: <why, e.g. GCP page renders with JavaScript> |
+   | Claim | Cited | Verdict | Resolution | Evidence |
+   |---|---|---|---|---|
+   | <the claim's wording as it now reads in the note> | [4] | CONFIRMED | | "<the verifier's quote>" |
+   | <…> | [7] | WRONG | corrected to <value>, cited [12] | "<the quote that gives the right value>" |
+   | <…> | [9] | UNREACHABLE | marked *(unverified)*: <why, e.g. GCP page renders with JavaScript> | |
    ```
 
    - Record every row the verifier returned. `<N>` and `<M>` count the CONFIRMED rows and all rows, and `check-note.py` compares them, so put round details after them ("16 of 21 claims confirmed across both rounds' rows. Round 1: 15 of 18 …").
-   - `<K>` is the note's count of cited claims, from `check-note.py`'s warning; leave that clause out if the table covers them all.
+   - Evidence is the verifier's own, copied and not reworded, with any `|` in it written `\|`. It shows why a row was ruled as it was, without re-running the check. If the section is an older one with no Evidence column, add the column, leave it blank in rows not checked again, and ignore the WARN that draws.
+   - `<K>` is the note's count of cited claims, from `check-note.py`'s INFO line; leave that clause out if the table covers them all.
    - Every row that isn't CONFIRMED needs a Resolution: corrected, re-cited, or marked *(unverified)* in the text.
    - If the section exists, update the rows checked again, add new ones, drop rows for claims the note no longer makes, and update the date line. A Claim quotes the note's current wording.
 3. **If the conclusion changed**, the rewritten text gets one more check:
@@ -129,9 +131,11 @@ If it's still missing, say in the report that novelty wasn't independently check
 
    A visibly marked claim that can't be verified (a JavaScript-only page, a login wall) doesn't hold a note in draft unless the Bottom line stands on it. Otherwise set `status: draft`, even if it was `final`, and say why.
 6. **Link the idea**, if there was one: set its `status: exploring` if it's still `seed` (never move `adopted`, `parked` or `dropped` back), and add the research note's path to its `related`. If the Bottom line recommends against the idea, say so in the report and suggest `parked` or `dropped`; that call is the user's.
+
+   **Mark the replaced note**, if step 2 of section 1 settled on one and this note is `final`: set the old note's `status: outdated`, add this note's `~` path to its `related`, and commit it with this note. If this note ends as draft, leave the old one alone and say so.
 7. **Ideas depth only**: read `${CLAUDE_PLUGIN_ROOT}/skills/research/ideas-finish.md` and follow it.
 8. **Rebuild the notes index**: run `${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/build-index.py ~/notes`. If it fails, say so in the report and commit without the index; don't write `index.md` yourself.
-9. **Commit** only the files you created or changed in `~/notes` (the note, an edited idea note, `index.md` and, at ideas depth, the evidence note and new idea notes): `git -C ~/notes add <files>`, then `git -C ~/notes commit -m 'research: <title>' -- <files>`, following this session's commit attribution rules. Don't push.
+9. **Commit** only the files you created or changed in `~/notes` (the note, an edited idea note, a replaced note, `index.md` and, at ideas depth, the evidence note and new idea notes): `git -C ~/notes add <files>`, then `git -C ~/notes commit -m 'research: <title>' -- <files>`, following this session's commit attribution rules. Don't push.
 10. **Report**, one short line for each of these:
    - the note path;
    - the bottom line in two sentences;

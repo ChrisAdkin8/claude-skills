@@ -20,10 +20,11 @@ each step, and expect a skill you're editing to be the one you're running.
   exits 0 when every difference is listed in `tests/replay-accepted.txt`, by fingerprint, never by
   the command (the transcripts are private). Add an entry, with its reason, only for a change the
   guard means.
-- After changing an agent or skill file, run `tests/agent-evals/run.sh` by hand. A full run cost
-  $1.80 on Sonnet and $4.58 on Opus on 2026-10-04, before `research-full` and `buried-claim` were
-  added, and each case is capped at $5 (`research-ideas` and `research-full` at $10), so it isn't automatic. Add a dated section to `tests/agent-evals/BASELINE.md` with every
-  case's result and cost, including the cases you didn't expect to change.
+- After changing an agent or skill file, run `tests/agent-evals/run.sh` by hand. A full run costs
+  about $3.30 on Sonnet and $8.00 on Opus (2026-12-27), and each case is capped at $5
+  (`research-ideas` and `research-full` at $10), so it isn't automatic. Add a dated section to
+  `tests/agent-evals/BASELINE.md` with every case's result and cost, including the cases you didn't
+  expect to change.
 - After changing a skill's steps, run `tests/skill-evals/run.sh` by hand too (about $0.40 a case
   for the skill's own session, capped at $3, plus the agents a case launches, capped at $2 each),
   and record its results in the same `BASELINE.md` section. A case fails on any call the skill's

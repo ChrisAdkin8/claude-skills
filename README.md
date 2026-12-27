@@ -206,8 +206,10 @@ The six stages match the diagram.
 1. **Capture: `/idea <description>`** saves a note in `~/notes/ideas`.
 2. **Research: `/research <question or idea note>`** writes a note to `~/notes/research`, citing a
    source for each claim. A `research-verifier` agent then checks the claims the conclusions
-   depend on, and reports any it couldn't confirm. Last, `/research` rebuilds `~/notes/index.md`,
-   a map of every note by topic ([view it as a mind map](#view-the-notes-as-a-mind-map)).
+   depend on, then others up to 20 in all, or 10 in a quick note, and reports any it couldn't
+   confirm. A longer note says how many of its claims were checked, and its `## Verification` table
+   shows what settled each one. Last, `/research` rebuilds `~/notes/index.md`, a map of every note
+   by topic ([view it as a mind map](#view-the-notes-as-a-mind-map)).
 3. **Plan: `/spec <research note>`** writes a spec into the repo the change touches. The spec is
    split into work items. Each says what to change and how you'll know it's done, and points at
    the code it relies on as `path:line`. Three checks follow:
@@ -412,22 +414,25 @@ What things cost:
   `RUN_AGENT_MODEL` and `CHECKED_PLANS_USE_API_KEY` in the shell that starts Claude Code, or under
   `env` in `~/.claude/settings.json`.
 
-Typical cost and time of each command's agents, from this repo's eval runs on 2026-10-09: each
-agent run's `total_cost_usd` and `duration_ms` in its `run.json`, on the small cases in
-`tests/skill-evals` and `tests/agent-evals`.
+Typical cost and time of each command's agents, from this repo's eval runs on 2026-10-09, and on
+2026-12-27 for `/research`, whose verifier checks more claims since then: each agent run's
+`total_cost_usd` and `duration_ms` in its `run.json`, on the small cases in `tests/skill-evals` and
+`tests/agent-evals`.
 
 | Command | Its agents | On Sonnet | On Opus |
 |---|---|---|---|
-| `/research`, a quick note | researcher, then research-verifier | $0.19, 42 s | $0.54, 85 s |
+| `/research`, a quick note | researcher, then research-verifier | $0.21 to $0.34, 57 to 79 s | $0.52, 52 s |
 | `/spec quick` | spec-verifier | $0.05, 16 s | $0.10, 38 s |
 | `/cold-review` | cold-reviewer | $0.12 to $0.15, 25 s | $0.24 to $0.29, 32 to 39 s |
 | `/implement` | implementer, then implement-verifier | $0.43, 61 s | $0.77, 111 s |
 
 The session you run the command in costs extra: $0.24 to $0.36 a command on Sonnet and $0.27 to
-$0.58 on Opus in the same runs. A full `/spec` adds a cold review and any spikes. Real work costs
-more than these small cases: on this repo's own two-part spec, on Opus on 2026-10-07 and
-2026-10-08, each part's implementer cost $7.32 and $9.00 over about an hour, its checker runs
-$1.57 and $1.91, the spec-verifier runs $0.79 and $0.97, and the cold-reviewer runs $1.34 and $1.57.
+$0.58 on Opus in the same runs. A full-depth `/research` note costs more: its researcher alone cost
+$0.50 to $0.58 on Sonnet and $1.23 on Opus on 2026-12-27. A full `/spec` adds a cold review and any
+spikes. Real work costs more than these small cases: on this repo's own two-part spec, on Opus on
+2026-10-07 and 2026-10-08, each part's implementer cost $7.32 and $9.00 over about an hour, its
+checker runs $1.57 and $1.91, the spec-verifier runs $0.79 and $0.97, and the cold-reviewer runs
+$1.34 and $1.57.
 
 ## Working on this repo
 

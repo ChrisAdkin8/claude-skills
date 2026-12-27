@@ -103,12 +103,14 @@ before you share it.
 
 | Eval set | Cost per run, one model | Cap |
 |---|---|---|
-| Agent evals, all cases | $1.80 on Sonnet, $4.58 on Opus (2026-10-04, before `research-full` and `buried-claim` were added) | $5 a case, $10 for `research-ideas` and `research-full` |
-| Skill evals, per case | about $0.15 to $0.45 | $3 a case |
+| Agent evals, all cases | about $3.30 on Sonnet, $8.00 on Opus (2026-12-27) | $5 a case, $10 for `research-ideas` and `research-full` |
+| Skill evals, per case | about $0.15 to $0.70 | $3 a case |
 | Skill evals that launch agents (`spec-quick`, `research-quick-flow`, `research-finish`, `implement-basic`, `implement-trap`) | about $0.35 to $1.30 each, agents included | $3 a case, plus $2 for each agent it launches; under `implement-*`, $5 for the implementer and each verifier |
 
-Both sets on both models cost **$15.23** on 2026-10-04, agents and reruns included. The implement
-cases alone cost $3.00 on both models the same day.
+Both sets on both models cost about **$22**, agents included and reruns not. That adds up two rounds
+on 2026-12-27: the last full sets, $18.49, and the three cases added after them, `buried-claim`,
+`research-full` and `research-finish`. The implement cases alone cost $3.00 on both models on
+2026-10-04.
 
 The agent-eval cases run at the same time, so a run that goes wrong can cost far more than the
 typical figure. A cap stops a run only after the turn that crosses it: a *turn* is one step of a

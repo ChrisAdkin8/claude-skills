@@ -5,11 +5,25 @@ section is a date. Within a day, changes are grouped by area.
 
 ## 2026-12-27
 
-Fixes from a review of `/research`, on the branch `research/review-fixes`, with the new and changed
-research evals run on both models (`tests/agent-evals/BASELINE.md`).
+Three pieces of work, each on its own branch and merged locally with no pull request:
+
+- `docs/specs/2026-10-07-usability-2b-real-repos.md`, the fourth part of the usability review, built
+  with `/implement` from 2026-10-12 to 2026-10-19. Parts 3 to 7 are still drafts.
+- Fixes for calls the skills' own permissions refused, which 2b's evals turned up on the new Sonnet
+  5.6 and Opus 5.6.
+- Fixes from a review of `/research`.
+
+Each one's eval results are in `tests/agent-evals/BASELINE.md`.
 
 ### Added
 
+- `/implement` flags dependencies before it spends anything. Its sandboxes have no network, so when
+  the repo's root holds a dependency file, such as `package.json` or `pyproject.toml`, it asks
+  whether to pause once the worktree is made so you can install them there, carry on, or stop. The
+  verifier still can't see what you install. A new skill eval, `implement-deps`, covers it.
+- `/implement`'s report ends with the commands to review, run `/spec done`, merge, remove the
+  worktree and branch, and delete the run's files, with real paths. `/spec done` repeats the last
+  three. The README has a section on it, After /implement.
 - Evals for paths that had none: `research-full`, the researcher at full depth, `/research`'s
   default; `buried-claim`, a wrong fact the recommendation rests on that only Findings gives; and
   the skill eval `research-finish`, `/research finish` on a note whose conclusion is wrong, through
@@ -24,6 +38,14 @@ research evals run on both models (`tests/agent-evals/BASELINE.md`).
 
 ### Changed
 
+- When a change to the repo's git files stops an `/implement` run, the message says how to carry on
+  if the change was yours.
+- The verifier's and spikes' scratch copies of the code are deleted once their results are used, and
+  the verifier gets a copy from before a work item only where it needs one.
+- `/spec` and `/implement`'s first commit don't run the repo's tests, notes are written with the Edit
+  tool, and the skills name a pipe beside `cd` as a call that isn't pre-approved.
+- `/cold-review prompt` launches nothing, says which kind of review it is, and labels a change
+  nobody logged `Not logged:`.
 - The `research-verifier` checks 20 claims at full and ideas depth and 10 at quick, or all of them
   in a shorter note, up from at most 12 and 5. The facts the recommended option can't do without
   come first, wherever the note gives them.
@@ -33,6 +55,11 @@ research evals run on both models (`tests/agent-evals/BASELINE.md`).
 
 ### Fixed
 
+- `/research`, `/spec` and `/cold-review` can `grep` and `ls` the folders they work in. Claude Code
+  2.1.358 refuses both outside the session's directory unless a `Read(<path>)` rule covers the
+  folder, so `/research`'s own first `grep`, of `~/notes`, was refused.
+- Resuming an `/implement` run whose worktree folder you deleted by hand works: it prunes git's
+  record of it first.
 - `/research` reads `~/notes`' git status through `git-read.py`. Its own rule matched only
   `git -C ~/notes status`, so a model that wrote the folder's full path was refused.
 - The `wrong-figure` eval cites a file pinned to a commit. It had failed on both models since

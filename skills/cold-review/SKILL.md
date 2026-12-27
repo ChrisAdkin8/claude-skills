@@ -3,7 +3,7 @@ name: cold-review
 description: Gives a markdown document one adversarial read by an agent that never saw the conversation that wrote it, and relays what it found; on a reviewed document, reviews only the changes logged since. Runs when the user types /cold-review.
 disable-model-invocation: true
 argument-hint: <path to a markdown file> | prompt <path to a markdown file>
-allowed-tools: Read, Grep, Glob, Bash(git rev-parse *), Bash(git status *), Bash(git ls-files *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *), Bash(${CLAUDE_PLUGIN_ROOT}/skills/cold-review/scripts/review-state.py *), Bash(grep *), Bash(ls *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *), Edit(~/.cache/agent-runs/**), Edit(~/code/**/records/*-record.md), Edit(~/notes/**/records/*-record.md)
+allowed-tools: Read, Grep, Glob, Read(~/code/**), Read(~/notes/**), Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(git rev-parse *), Bash(git status *), Bash(git ls-files *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *), Bash(${CLAUDE_PLUGIN_ROOT}/skills/cold-review/scripts/review-state.py *), Bash(grep *), Bash(ls *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *), Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *), Edit(~/.cache/agent-runs/**), Edit(~/code/**/records/*-record.md), Edit(~/notes/**/records/*-record.md)
 ---
 
 
@@ -34,7 +34,7 @@ reviewer runs, and in the final report. When it returns, carry on from the first
 ## Modes
 
 - `/cold-review <path>`: the full path.
-- `/cold-review prompt <path>`: stop after step 4; save a reply pasted back as step 5 says.
+- `/cold-review prompt <path>`: launch no agent and don't read `run-agent.md`: your reply is step 4's filled-in prompt, then stop. Save a reply pasted back as step 5 says.
 
 ## 1. Frame
 
@@ -91,7 +91,7 @@ An **implementation spec** gets these lines added to "How to go about it", after
 
 ## 3. Gather pointers
 
-Collect only pointers, with Glob and grep:
+Collect only pointers, with Glob and grep, one command per Bash call here and in every step (a shell variable, a `cd` or a second command in the call isn't pre-approved, so it asks the user):
 
 - the repo root and the commit it's read at; for a spec, also the repo its `path:line` citations
   point into, if different;

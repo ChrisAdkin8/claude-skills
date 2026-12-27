@@ -3,7 +3,7 @@ name: research
 description: Researches a question or idea and writes a cited markdown note to ~/notes/research, which an independent agent then verifies. Runs when the user types /research.
 disable-model-invocation: true
 argument-hint: '[quick | ideas] <question or path to an idea note> | finish <path to research note> ["claim to check" ...]'
-allowed-tools: Read Edit(~/notes/**) Bash(grep *) Bash(git -C ~/notes status *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *) Bash(git -C ~/notes add *) Bash(git -C ~/notes commit *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/check-note.py *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/build-index.py *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *) Edit(~/.cache/agent-runs/**)
+allowed-tools: Read Read(~/notes/**) Read(~/.cache/agent-runs/**) Read(/${CLAUDE_PLUGIN_ROOT}/**) Edit(~/notes/**) Bash(grep *) Bash(git -C ~/notes status *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py *) Bash(git -C ~/notes add *) Bash(git -C ~/notes commit *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/check-note.py *) Bash(${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/build-index.py *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-agent.sh *) Bash(${CLAUDE_PLUGIN_ROOT}/hooks/run-name.py *) Edit(~/.cache/agent-runs/**)
 ---
 
 # Research and document
@@ -23,7 +23,7 @@ Request: $ARGUMENTS
 
 Every commit in `~/notes` names its files after `--`: `git -C ~/notes commit -m '<message>' -- <files>`. If git says `index.lock` exists, retry once.
 
-Run `git log`, `git diff` and every other read-only git command except `git -C ~/notes status` through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py`. Run one command per Bash call, with each script's full path written out: a shell variable, a `cd` or a second command in the call isn't pre-approved, so it asks the user.
+Run `git log`, `git diff` and every other read-only git command except `git -C ~/notes status` through `${CLAUDE_PLUGIN_ROOT}/hooks/git-read.py`. Run one command per Bash call, with each script's full path written out: a shell variable, a `cd` or a second command in the call isn't pre-approved, so it asks the user. Write to a note with the Edit tool, never a shell redirect or a here-document.
 
 The research rules are in `${CLAUDE_PLUGIN_ROOT}/hooks/agents/researcher.md` and the checking rules in `${CLAUDE_PLUGIN_ROOT}/hooks/agents/research-verifier.md`. Don't restate them in briefs.
 

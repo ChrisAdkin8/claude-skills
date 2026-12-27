@@ -61,5 +61,45 @@ class AllowedTools(unittest.TestCase):
         self.assertFalse(IGNORED_PATH_RULE.search("Bash(git commit *)"))
 
 
+class ShellReadsOutsideTheWorkingDirectory(unittest.TestCase):
+    """A grep or ls of a path outside the session's directory needs a Read(<path>) rule.
+
+    Claude Code 2.1.358 refuses one that only Bash(grep *) and a bare Read cover (six probe
+    sessions and the skill evals, 2026-12-27), so /research's own first grep was refused.
+    """
+
+    def read_rules(self, name):
+        tools = allowed_tools(REPO / "skills" / name / "SKILL.md")
+        return re.findall(r"(?<!\w)Read\(([^)]*)\)", tools)
+
+    def test_every_grep_a_skill_gives_has_a_read_rule(self):
+        seen = 0
+        for skill in SKILLS:
+            name = skill.parent.name
+            prefixes = [r[:-2] for r in self.read_rules(name) if r.endswith("/**")]
+            for doc in sorted(skill.parent.glob("*.md")):
+                for command in re.findall(r"`((?:grep|ls) [^`]*)`", doc.read_text()):
+                    # Unquoted paths only: a quoted one is the pattern.
+                    bare = re.sub(r"'[^']*'", "", command)
+                    for path in re.findall(r"~/\S+", bare):
+                        seen += 1
+                        with self.subTest(file=f"{name}/{doc.name}", path=path):
+                            self.assertTrue(
+                                any(path.startswith(p) for p in prefixes),
+                                f"no Read(<dir>/**) rule covers it: {prefixes}",
+                            )
+        self.assertGreaterEqual(seen, 5)
+
+    def test_skills_that_grep_can_read_the_plugin_and_their_own_places(self):
+        plugin = "/${CLAUDE_PLUGIN_ROOT}/**"
+        for name, wanted in {
+            "research": {plugin, "~/notes/**", "~/.cache/agent-runs/**"},
+            "spec": {plugin, "~/notes/**", "~/code/**", "~/.cache/agent-runs/**"},
+            "cold-review": {plugin, "~/notes/**", "~/code/**"},
+        }.items():
+            with self.subTest(skill=name):
+                self.assertLessEqual(wanted, set(self.read_rules(name)))
+
+
 if __name__ == "__main__":
     unittest.main()

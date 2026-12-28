@@ -3,6 +3,40 @@
 What changed, by day, drawn from the commit history. The repo has no releases or tags, so each
 section is a date. Within a day, changes are grouped by area.
 
+## 2026-12-28
+
+The docs, reorganised after a critical read of them as a newcomer. No command behaves differently.
+
+### Added
+
+- `notes-starter/`, ready-made files for `~/notes`, and commands in the README that copy them in
+  without overwriting yours. Before, you had to write the templates yourself, and the first command
+  in "Your first run" stopped until you had. This is work item W1 of
+  `docs/specs/2026-10-07-usability-3-setup.md`; its `/idea setup` command isn't built yet.
+- `docs/commands.md`: every command and mode, what each status and verdict means, and a glossary.
+  `/research finish` and the choice between quick, full and ideas weren't documented anywhere.
+- `docs/troubleshooting.md`: how to carry on after a stop, and what to do about each message.
+- `docs/examples/`: a real research note with its verification, and the worked example from the
+  README.
+- `tests/test_docs.py` and `tests/test_notes_starter.py`, which check the docs' links, that they name
+  every mode and allowed website, and that the setup commands and starter files work.
+
+### Changed
+
+- The README is about half as long. What things cost, the notes folder and mind map, and updating
+  are pages of their own.
+- Costs and caps are listed once, in `docs/costs.md`, and eval costs once, in `docs/repo-guide.md`.
+- `docs/containment.md` opens with a table of what each agent can reach, and lists the allowed
+  websites.
+
+### Fixed
+
+- The docs said Linux was untested. `/implement` can't run there at all.
+- The last tested Claude Code version is 2.1.358, not 2.1.285.
+- The README called the agents subagents, and `docs/containment.md` said they weren't. Both now say
+  what the word means here.
+- The README didn't say that the optional deny list stops your own sessions reading `~/.config`.
+
 ## 2026-12-27
 
 Three pieces of work, each on its own branch and merged locally with no pull request:

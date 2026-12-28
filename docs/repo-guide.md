@@ -9,6 +9,20 @@ runs a copy in Claude Code's plugin cache, which an edit here doesn't reach.
 
 ## Layout
 
+### The user docs
+
+| Path | What it is |
+|---|---|
+| `README.md` | what it is, setup and the six stages; anything longer goes in a page below |
+| `docs/commands.md` | every command, mode, status and verdict, and the glossary |
+| `docs/troubleshooting.md` | what to do when something stops |
+| `docs/costs.md` | typical costs, caps and who pays: the only place they're listed |
+| `docs/notes.md` | the notes folder, the template rules and the mind map |
+| `docs/upgrading.md` | updating, and moving from old installs |
+| `docs/containment.md` | what the agents can reach |
+| `docs/examples/` | a real research note, and a whole change step by step |
+| `notes-starter/` | the files a new `~/notes` starts from |
+
 ### The commands
 
 | Path | What it is |
@@ -65,6 +79,7 @@ runs a copy in Claude Code's plugin cache, which an edit here doesn't reach.
 | `docs/diagram/` | the script that draws them, and `render.mjs`, which turns its SVGs into PNGs |
 | `records/` | the review history of the README |
 | `tests/test_*.py` | fast, free tests of the scripts, the guard and the eval runners; `CLAUDE.md` lists what they cover |
+| `tests/test_docs.py`, `test_notes_starter.py` | check the docs' links, that they name every mode and allowed website, and that the README's setup commands and the starter files work |
 | `tests/fixtures/` | sample research notes (one of them `depth: ideas`) and a spec the tests check |
 | `tests/replay_guard.py` | runs real recorded commands and file reads through the guard |
 | `tests/mine-sessions.py` | reports how the skills and agents went in real use, from Claude Code's session logs |

@@ -2,18 +2,36 @@
 
 The [README](../README.md#safety-and-cost) gives the short version. This page has the detail.
 
-The skills launch every agent (the researcher, both verifiers and the cold reviewer) through
-`hooks/run-agent.sh`. Each runs as a separate, *headless* Claude Code session: `claude -p` with no
-one at the keyboard. They don't run inside your session, because Claude Code can't put a sandbox
-around an agent that does. So the agent files aren't in the agents directory Claude Code reads, where every session
-would offer them; `run-agent.sh` passes each one to its own run. Two layers contain them.
+## At a glance
+
+| Agent | Sandbox | Guard | Network | Can write |
+|---|---|---|---|---|
+| researcher | yes | yes | an allowed list, and any web page | its own research note |
+| research-verifier | yes | yes | an allowed list, and any web page | nothing |
+| spec-verifier, cold-reviewer | yes | yes | an allowed list | nothing |
+| implementer | its own | **no** | none | its worktree and its branch |
+| implement-verifier | its own | **no** | none | its scratch copy |
+| spike | its own | **no** | only the sites the spike names | its scratch copy |
+
+No agent's shell commands can read your credentials. `gh` and three research scripts use your logins on
+an agent's behalf, [outside the sandbox](#what-runs-outside-the-sandbox).
+
+## The research, spec and review agents
+
+The skills launch the researcher, the research-verifier, the spec-verifier and the cold-reviewer
+through `hooks/run-agent.sh`. Each runs as a separate, *headless* Claude Code session: `claude -p`
+with no one at the keyboard. The README's diagram calls these subagents, but they aren't Claude
+Code's own kind, which run inside your session, where Claude Code can't put a sandbox around them.
+So the agent files aren't in the agents directory Claude Code reads, where every session would offer
+them; `run-agent.sh` passes each one to its own run. Two layers contain them.
 
 - **The sandbox** ([`hooks/agent-sandbox.json`](../hooks/agent-sandbox.json)): Claude Code's
   operating-system sandbox. Shell commands can't read credentials, secret environment variables or
   anything under `~/.claude` except the plugin's own root (re-opened with `allowRead`), can't write
-  under `~/code`, `~/notes` or `~/.claude`, and can reach only an allowed list of websites. The committed file names the research scripts with `${CLAUDE_PLUGIN_ROOT}`, which
-  Claude Code doesn't expand in `--settings`, so [`hooks/agent-settings.py`](../hooks/agent-settings.py)
-  renders it with the repo's absolute path for each run, and `run-agent.sh` passes the result. An
+  under `~/code`, `~/notes` or `~/.claude`, and can reach only [these websites](#allowed-websites).
+  The committed file names the research scripts with `${CLAUDE_PLUGIN_ROOT}`, which Claude Code
+  doesn't expand in `--settings`, so [`hooks/agent-settings.py`](../hooks/agent-settings.py) renders
+  it with the repo's absolute path for each run, and `run-agent.sh` passes the result. An
   `excludedCommands` entry matches a call only as written, so the rendered file lists the absolute
   spelling.
 - **The guard** ([`hooks/agent-guard.py`](../hooks/agent-guard.py)): a script Claude Code runs
@@ -30,6 +48,18 @@ would offer them; `run-agent.sh` passes each one to its own run. Two layers cont
   most of `~/.claude`: a permission deny beats any allow, so it can't leave those two exceptions
   open. The agent reads its saved output with the Read tool, since the sandbox refuses it to shell
   commands.
+
+## Allowed websites
+
+Shell commands can reach only these. The researcher and the research-verifier also have Claude
+Code's web-fetching tool, which can read any page, subject to the guard.
+
+| For | Websites |
+|---|---|
+| Code | `github.com`, `api.github.com`, `raw.githubusercontent.com`, `codeload.github.com` |
+| Papers | `arxiv.org`, `export.arxiv.org` |
+| Discussion | `hn.algolia.com` (Hacker News), `www.reddit.com`, `oauth.reddit.com` |
+| Prices | `b0.p.awsstatic.com` and `pricing.us-east-1.amazonaws.com` (AWS), `cloudbilling.googleapis.com` (Google Cloud) |
 
 ## What runs outside the sandbox
 
@@ -85,6 +115,9 @@ Spikes are contained differently. They don't run under the guard; their own sand
 
 ## On Linux
 
-The sandbox settings were built around how Claude Code's sandbox behaves on macOS, and haven't
-been tried anywhere else. On Linux, the sandbox needs the `bubblewrap` tool, and the special case
-for `gh` may not be needed.
+`/implement` doesn't run on Linux. Its launcher needs macOS's per-user temp folder, and stops with
+`couldn't find the per-user temp dir`.
+
+The other commands haven't been tried there. Their sandbox settings were built around how Claude
+Code's sandbox behaves on macOS. On Linux, the sandbox needs the `bubblewrap` tool, and the special
+case for `gh` may not be needed.

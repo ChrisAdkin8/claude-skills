@@ -1,4 +1,4 @@
-"""Tests for what the README asks someone who installed the plugin to paste.
+"""Tests for what the docs ask someone who installed the plugin to paste.
 
 hooks/user-deny.json holds the deny rules the README asks users to add to their own settings: the
 agents' permissions.deny in hooks/agent-sandbox.json, less the rule that hides ~/.cache/agent-runs.
@@ -7,7 +7,7 @@ deny rule in the user's settings beats a skill's allowed-tools, so with that rul
 could read a verdict. The expected list is worked out from agent-sandbox.json here, so a rule added
 there fails these tests until it is added to user-deny.json too.
 
-The README's command that rebuilds the notes index from the installed plugin is run as the README
+The docs' command that rebuilds the notes index from the installed plugin is run as docs/notes.md
 writes it, in a scratch HOME. Claude Code installs each version of a plugin in a folder of its own
 under ~/.claude/plugins/cache, and after an update it keeps the old one for 14 days, marked with an
 .orphaned_at file. So a glob over the version folders can match two copies, which build-index.py
@@ -38,10 +38,12 @@ TOOL_RESULT = "~/.claude/projects/<slug>/<session>/tool-results/b.txt"
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
-def readme_index_commands():
-    """Each fenced block or inline code span in the README that runs build-index.py from the
-    installed plugin, which is the code that names both build-index.py and ~/.claude/plugins."""
-    text = (REPO / "README.md").read_text()
+def docs_index_commands():
+    """Each fenced block or inline code span in the README and the pages beside it that runs
+    build-index.py from the installed plugin, which is the code that names both build-index.py and
+    ~/.claude/plugins."""
+    pages = [REPO / "README.md", *sorted((REPO / "docs").glob("*.md"))]
+    text = "\n".join(page.read_text() for page in pages)
     code = FENCE.findall(text) + re.findall(r"`([^`\n]+)`", FENCE.sub("", text))
     return [c for c in code if "build-index.py" in c and "~/.claude/plugins" in c]
 
@@ -93,7 +95,7 @@ class UserDeny(unittest.TestCase):
                 )
 
 
-class ReadmeIndexCommand(unittest.TestCase):
+class DocsIndexCommand(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.home)
@@ -128,7 +130,7 @@ class ReadmeIndexCommand(unittest.TestCase):
         )
 
     def test_runs_the_installed_copy(self):
-        found = readme_index_commands()
+        found = docs_index_commands()
         self.assertEqual(len(found), 1, f"want one command, found {found}")
         # bash, and zsh, macOS's own shell, where there is one; neither reads the user's startup
         # files, so only the command decides what runs.

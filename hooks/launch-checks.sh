@@ -12,8 +12,8 @@
 # launchers exit 5 for it. ANTHROPIC_AUTH_TOKEN and the cloud-provider variables are left alone:
 # they are a route an organization chose, not a stray key.
 #
-# Version. The sandbox rule the launchers rely on holds from Claude Code 2.1.277 (README, Safety and
-# cost), so launch_version refuses anything older, or a version it can't read, before the launcher
+# Version. The sandbox rule the launchers rely on holds from Claude Code 2.1.277 (README,
+# Requirements), so launch_version refuses anything older, or a version it can't read, before the launcher
 # does anything else.
 
 # launch_version <launcher>: runs `claude --version` once and exits 2 unless its first field is
